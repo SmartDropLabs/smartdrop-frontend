@@ -50,6 +50,9 @@ export function middleware(request: NextRequest) {
   response.headers.set('Content-Security-Policy', cspHeader);
   // Legacy equivalent of frame-ancestors 'none' for browsers without CSP2 (#508).
   response.headers.set('X-Frame-Options', 'DENY');
+  // Wallet addresses and transaction ids appear in URLs, so other origins get
+  // only our origin as the referrer, never the full path (#948).
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 
   return response;
 }

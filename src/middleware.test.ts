@@ -32,6 +32,11 @@ describe('middleware CSP', () => {
     expect(response.headers.get('X-Frame-Options')).toBe('DENY');
   });
 
+  it('sends Referrer-Policy: strict-origin-when-cross-origin (#948)', () => {
+    const response = middleware(new NextRequest('http://localhost/dashboard'));
+    expect(response.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+  });
+
   it('forwards the nonce-bearing CSP on the request so Next.js nonces its inline scripts', () => {
     const response = middleware(new NextRequest('https://example.com/'));
     const csp = response.headers.get('Content-Security-Policy');
