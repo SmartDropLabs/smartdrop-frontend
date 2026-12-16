@@ -1,7 +1,15 @@
 import type { PoolInfo } from './soroban-parsers';
 
+/** Collapse runs of spaces/underscores/punctuation to a single hyphen. */
+export function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 export function generatePoolSlug(pool: PoolInfo): string {
-  const assetCode = pool.asset.code.toLowerCase();
+  const assetCode = slugify(pool.asset.code);
   const shortId = pool.id.slice(-6).toLowerCase();
   return `${assetCode}-${shortId}`;
 }
@@ -39,7 +47,7 @@ export function generateUniquePoolSlugs(pools: PoolInfo[]): Map<string, string> 
       tail++;
     }
     for (const pool of group) {
-      slugs.set(pool.id, `${pool.asset.code.toLowerCase()}-${pool.id.slice(-tail).toLowerCase()}`);
+      slugs.set(pool.id, `${slugify(pool.asset.code)}-${pool.id.slice(-tail).toLowerCase()}`);
     }
   }
   return slugs;

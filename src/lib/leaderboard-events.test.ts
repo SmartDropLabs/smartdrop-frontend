@@ -25,4 +25,29 @@ describe("leaderboard invalidation (#761)", () => {
 
     expect(listener).not.toHaveBeenCalled();
   });
+
+  it("keeps subscription order across drops", () => {
+    const order: string[] = [];
+    const offFirst = onLeaderboardInvalidated(() => order.push("first"));
+    const offSecond = onLeaderboardInvalidated(() => order.push("second"));
+
+    invalidateLeaderboard();
+    invalidateLeaderboard();
+
+    expect(order).toEqual(["first", "second", "first", "second"]);
+    offFirst();
+    offSecond();
+  });
+
+  it("notifies after resubscribe following a reconnect", () => {
+    const listener = vi.fn();
+    let off = onLeaderboardInvalidated(listener);
+    off();
+    off = onLeaderboardInvalidated(listener);
+
+    invalidateLeaderboard();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    off();
+  });
 });

@@ -12,7 +12,14 @@ describe("estimateTotalFeeStroops", () => {
     expect(estimateTotalFeeStroops(null)).toBeNull();
     expect(estimateTotalFeeStroops("")).toBeNull();
     expect(estimateTotalFeeStroops("-5")).toBeNull();
-    expect(estimateTotalFeeStroops("1.5")).toBeNull();
+    expect(estimateTotalFeeStroops("abc")).toBeNull();
+  });
+
+  it("ceils fractional stroops so estimates never under-count", () => {
+    expect(estimateTotalFeeStroops("1.5")).toBe(102n);
+    expect(estimateTotalFeeStroops("1.0")).toBe(101n);
+    expect(estimateTotalFeeStroops("0.1")).toBe(101n);
+    expect(estimateTotalFeeStroops("12345.01")).toBe(12446n);
   });
 });
 

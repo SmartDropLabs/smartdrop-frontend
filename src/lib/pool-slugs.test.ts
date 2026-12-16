@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractPoolIdFromSlug, generatePoolSlug, generateUniquePoolSlugs } from './pool-slugs';
+import { extractPoolIdFromSlug, generatePoolSlug, generateUniquePoolSlugs, slugify } from './pool-slugs';
 import type { PoolInfo } from './soroban-parsers';
 
 function makePool(id: string, code: string): PoolInfo {
@@ -16,10 +16,25 @@ function makePool(id: string, code: string): PoolInfo {
   };
 }
 
+describe('slugify', () => {
+  it('collapses underscores and spaces to a single hyphen', () => {
+    expect(slugify('usd_coin')).toBe('usd-coin');
+    expect(slugify('USD Coin')).toBe('usd-coin');
+    expect(slugify('a__b  c')).toBe('a-b-c');
+    expect(slugify('Hello! World')).toBe('hello-world');
+    expect(slugify('USDC')).toBe('usdc');
+  });
+});
+
 describe('generatePoolSlug', () => {
   it('lowercases the asset code and last 6 chars of the id', () => {
     const pool = makePool('CAAAAAAAAABSC4', 'XLM');
     expect(generatePoolSlug(pool)).toBe('xlm-aabsc4');
+  });
+
+  it('normalizes punctuation in the asset code', () => {
+    const pool = makePool('CAAAAAAAAABSC4', 'USD_Coin');
+    expect(generatePoolSlug(pool)).toBe('usd-coin-aabsc4');
   });
 });
 
