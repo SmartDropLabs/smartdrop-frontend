@@ -5,34 +5,34 @@ import { ANNOUNCEMENT_MIN_MS, useLiveAnnouncer } from "./useLiveAnnouncer";
 describe("useLiveAnnouncer", () => {
   it("Test 1 — returns the initial message on first render", () => {
     const { result } = renderHook(() => useLiveAnnouncer("hello"));
-    expect(result.current).toBe("hello");
+    expect(result.current.announcement).toBe("hello");
   });
 
   it("Test 2 — updates once the message value actually changes", () => {
     let message = "first";
     const { result, rerender } = renderHook(() => useLiveAnnouncer(message));
-    expect(result.current).toBe("first");
+    expect(result.current.announcement).toBe("first");
 
     message = "second";
     rerender();
 
-    expect(result.current).toBe("second");
+    expect(result.current.announcement).toBe("second");
   });
 
   it("Test 3 — re-rendering with the same message value is a no-op (still returns that value)", () => {
     const message = "stable";
     const { result, rerender } = renderHook(() => useLiveAnnouncer(message));
-    expect(result.current).toBe("stable");
+    expect(result.current.announcement).toBe("stable");
 
     rerender();
     rerender();
 
-    expect(result.current).toBe("stable");
+    expect(result.current.announcement).toBe("stable");
   });
 
   it("Test 4 — an empty string is a valid message (used to represent 'nothing to announce yet')", () => {
     const { result } = renderHook(() => useLiveAnnouncer(""));
-    expect(result.current).toBe("");
+    expect(result.current.announcement).toBe("");
   });
 });
 
@@ -45,24 +45,24 @@ describe("useLiveAnnouncer queue (#765)", () => {
 
       message = "one";
       rerender();
-      expect(result.current).toBe("one");
+      expect(result.current.announcement).toBe("one");
 
       message = "two";
       rerender();
       message = "three";
       rerender();
       // "one" is still being held; the others wait their turn.
-      expect(result.current).toBe("one");
+      expect(result.current.announcement).toBe("one");
 
       act(() => {
         vi.advanceTimersByTime(ANNOUNCEMENT_MIN_MS);
       });
-      expect(result.current).toBe("two");
+      expect(result.current.announcement).toBe("two");
 
       act(() => {
         vi.advanceTimersByTime(ANNOUNCEMENT_MIN_MS);
       });
-      expect(result.current).toBe("three");
+      expect(result.current.announcement).toBe("three");
     } finally {
       vi.useRealTimers();
     }
@@ -82,7 +82,7 @@ describe("useLiveAnnouncer queue (#765)", () => {
 
       message = "later";
       rerender();
-      expect(result.current).toBe("later");
+      expect(result.current.announcement).toBe("later");
     } finally {
       vi.useRealTimers();
     }

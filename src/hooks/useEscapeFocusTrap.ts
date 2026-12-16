@@ -44,6 +44,9 @@ export function useEscapeFocusTrap<T extends HTMLElement>(
     }
 
     function handleKeyDown(e: KeyboardEvent) {
+      // IME: Escape cancels composition, not the overlay (#920).
+      if (e.isComposing || e.keyCode === 229) return;
+
       if (e.key === 'Escape') {
         (triggerRef.current as HTMLElement | null)?.focus();
         onClose();

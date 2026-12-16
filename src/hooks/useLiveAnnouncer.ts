@@ -33,7 +33,8 @@ export const ANNOUNCEMENT_MIN_MS = 1000;
 export function useLiveAnnouncer(
   message: string,
   minDisplayMs: number = ANNOUNCEMENT_MIN_MS,
-): string {
+  politeness: "polite" | "assertive" = "polite",
+): { announcement: string; politeness: "polite" | "assertive" } {
   const [announcement, setAnnouncement] = useState(message);
   const queue = useRef<string[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,5 +74,5 @@ export function useLiveAnnouncer(
     [],
   );
 
-  return announcement;
+  return { announcement, politeness };
 }
