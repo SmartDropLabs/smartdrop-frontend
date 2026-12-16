@@ -54,6 +54,18 @@ describe("useCountdown", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+
+  it("Test 3b — Zero/negative target: stops immediately, no timer scheduled", () => {
+    for (const unlockAtMs of [0, -1, -1000]) {
+      const { result, unmount } = renderHook(() => useCountdown(unlockAtMs));
+
+      expect(result.current.isElapsed).toBe(true);
+      expect(result.current.remainingMs).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+      unmount();
+    }
+  });
+
   it("Test 4 — No memory leak on unmount: interval is cleared after unmount", () => {
     const unlockAtMs = Date.now() + 10_000;
 

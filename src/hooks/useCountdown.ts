@@ -55,7 +55,9 @@ export function useCountdown(unlockAtMs: number): Countdown {
 
     const current = Date.now();
     setNow(current);
-    if (current >= unlockAtMs) return;
+    // Non-positive or non-finite targets are already elapsed (or invalid):
+    // never schedule a tick for them (#918).
+    if (!Number.isFinite(unlockAtMs) || unlockAtMs <= 0 || current >= unlockAtMs) return;
 
     let handle: ReturnType<typeof setTimeout>;
 

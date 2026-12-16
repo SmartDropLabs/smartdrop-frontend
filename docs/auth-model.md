@@ -15,7 +15,7 @@ fix in advance, so session fixation does not apply to the current code.
 | Login endpoint | None. There is no `src/app/api/auth/`. |
 | Session tokens / JWTs / refresh tokens | None issued or stored. |
 | Auth cookies | None set. The only server route (`/api/sign-fee-bump`) sets no cookies. |
-| Credentials in browser storage | None. `localStorage` holds only the colour mode and the onboarding flag. |
+| Credentials in browser storage | None. `localStorage` holds the colour mode, the onboarding flag, recent pages, and a wallet auto-connect flag (see below) — never a secret or session token. |
 
 ## How users are authenticated
 
@@ -35,6 +35,15 @@ session.
 `smartdrop-backend` as `Authorization: Bearer <key>` (`src/lib/backend.ts`).
 The key is held only in React state for the current page, is never persisted,
 and is issued and rotated by the backend, not this frontend.
+
+**Wallet auto-connect persistence.** `StellarWalletContext`
+(`src/context/StellarWalletContext.tsx`) remembers that this browser connected
+before so the next page load can silently reconnect through Freighter's
+non-prompting calls (`isConnected`, `isAllowed`, `getAddress`) — it never opens
+a wallet popup on load. The flag lives in `localStorage` under
+`WALLET_AUTOCONNECT_STORAGE_KEY` (value `"1"` while remembered) and is cleared
+on an explicit disconnect. It is not a credential: anyone who can read it still
+needs Freighter access to the account.
 
 ## If session-based auth is ever added
 
