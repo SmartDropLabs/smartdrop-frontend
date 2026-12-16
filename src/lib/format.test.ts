@@ -19,4 +19,16 @@ describe("formatCompactUsd (#770)", () => {
       expect(formatCompactUsd(input as number)).toBe("—");
     },
   );
+
+  // Explicit regression table for Infinity / -Infinity (#864).
+  // Number.isFinite(Infinity) and Number.isFinite(-Infinity) are both false,
+  // so the guard should catch them and return "—" rather than "$Infinity".
+  it.each<[number | string, string]>([
+    [Infinity,                   "—"],
+    [-Infinity,                  "—"],
+    [Number.POSITIVE_INFINITY,   "—"],
+    [Number.NEGATIVE_INFINITY,   "—"],
+  ])("formatCompactUsd(%p) returns the em dash (numeric Infinity path)", (input, expected) => {
+    expect(formatCompactUsd(input)).toBe(expected);
+  });
 });
