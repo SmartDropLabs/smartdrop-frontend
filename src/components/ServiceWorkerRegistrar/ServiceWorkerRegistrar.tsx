@@ -19,8 +19,17 @@ export function shouldRegisterServiceWorker(
 
 export default function ServiceWorkerRegistrar({ basePath = "" }: { basePath?: string }) {
   useEffect(() => {
-    if (!shouldRegisterServiceWorker()) return;
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+
+    if (!shouldRegisterServiceWorker()) {
+      // Clear any SW left from a prior production session so dev never serves stale caches.
+      void navigator.serviceWorker.getRegistrations().then((registrations) => {
+        for (const registration of registrations) {
+          void registration.unregister();
+        }
+      });
+      return;
+    }
 
     const register = () => {
       navigator.serviceWorker

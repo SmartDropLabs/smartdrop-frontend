@@ -67,6 +67,12 @@ export default function TransactionConfirmModal({
     const cancelRef = useRef<HTMLButtonElement>(null);
     const feeLabel = fee ? formatFeeEstimate(fee.minResourceFee) : null;
     const isFeeLoading = !!fee?.isLoading;
+    const descriptionId = "transaction-confirm-description";
+    const feeNoteId = "transaction-confirm-fee-note";
+    const ariaDescribedBy =
+        [description ? descriptionId : null, fee && !isFeeLoading ? feeNoteId : null]
+            .filter(Boolean)
+            .join(" ") || undefined;
 
     return (
         <AlertDialog
@@ -83,12 +89,13 @@ export default function TransactionConfirmModal({
                 color="app.text"
                 borderRadius="3xl"
                 mx={{ base: 4, md: "auto" }}
+                aria-describedby={ariaDescribedBy}
             >
                 <AlertDialogHeader textAlign="center">{title}</AlertDialogHeader>
                 <AlertDialogBody>
                     <Flex direction="column" gap={4}>
                         {description && (
-                            <Text fontSize="sm" color="app.muted">
+                            <Text id={descriptionId} fontSize="sm" color="app.muted">
                                 {description}
                             </Text>
                         )}
@@ -149,7 +156,7 @@ export default function TransactionConfirmModal({
                             )}
                         </Box>
                         {fee && !isFeeLoading && (
-                            <Text fontSize="xs" color="app.muted">
+                            <Text id={feeNoteId} fontSize="xs" color="app.muted">
                                 {fee.isError || !feeLabel
                                     ? "We couldn't estimate the network fee. Freighter will show the final fee before you sign."
                                     : "Estimated from a simulation of this transaction. The final fee is set by the network and may differ slightly."}
