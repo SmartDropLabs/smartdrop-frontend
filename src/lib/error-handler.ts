@@ -23,6 +23,9 @@ export abstract class SmartDropError extends Error {
   /** Original error for logging and debugging */
   readonly originalError?: Error;
 
+  /** Structured code from a source error, kept for Sentry */
+  sourceCode?: string;
+
   constructor(message: string, originalError?: Error) {
     super(message);
     this.name = this.constructor.name;
@@ -42,6 +45,7 @@ export abstract class SmartDropError extends Error {
       message: this.message,
       name: this.name,
       originalError: this.originalError?.message,
+      ...(this.sourceCode !== undefined ? { sourceCode: this.sourceCode } : {}),
     };
   }
 }
@@ -277,8 +281,22 @@ export class UnknownError extends SmartDropError {
 
 /**
  * Normalize any error into a SmartDropError for consistent handling.
+ * Preserves a structured `code` from the source error as `sourceCode` for Sentry.
  */
 export function normalizeError(error: unknown, context?: string): SmartDropError {
+  const normalized = normalizeErrorInner(error, context);
+  const raw = error as { code?: unknown } | null | undefined;
+  if (
+    !(error instanceof SmartDropError) &&
+    typeof raw?.code === "string" &&
+    raw.code.length > 0
+  ) {
+    normalized.sourceCode = raw.code;
+  }
+  return normalized;
+}
+
+function normalizeErrorInner(error: unknown, context?: string): SmartDropError {
   // Already a SmartDropError
   if (error instanceof SmartDropError) {
     return error;

@@ -10,6 +10,7 @@ import {
     useContext,
     useEffect,
     useMemo,
+    useRef,
     useState,
     type ReactNode,
 } from "react";
@@ -103,11 +104,29 @@ async function withFreighterConnectTimeout<T>(
 /** How often to re-read Freighter's network while it is mismatched (#512). */
 export const NETWORK_MISMATCH_POLL_MS = 3_000;
 
+/**
+ * Cross-tab wallet sync (#758). Connecting or disconnecting in one tab is
+ * announced on this channel so every other open tab follows, instead of each
+ * tab needing its own reconnect. BroadcastChannel never delivers a message
+ * back to the tab that sent it, and received messages are applied with the
+ * plain state setters, so a message is never re-broadcast.
+ */
+export const WALLET_SYNC_CHANNEL = "smartdrop-wallet";
+
+export type WalletSyncMessage =
+  | { type: "connected"; publicKey: string }
+  | { type: "disconnected" };
+
 export function StellarWalletProvider({ children }: { children: ReactNode }) {
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [walletApi, setWalletApi] = useState<FreighterWalletApi | null>(null);
   const [networkName, setNetworkName] = useState<string | null>(null);
   const toast = useErrorHandler();
+  const syncChannelRef = useRef<BroadcastChannel | null>(null);
+
+  const announce = useCallback((message: WalletSyncMessage) => {
+    syncChannelRef.current?.postMessage(message);
+  }, []);
 
   const refreshNetworkDetails = useCallback(
     async (freighterModule?: FreighterModule, deadlineMs?: number) => {
@@ -180,6 +199,7 @@ export function StellarWalletProvider({ children }: { children: ReactNode }) {
         await refreshNetworkDetails(freighter, deadlineMs);
         setPublicKey(access.address);
         setWalletApi(signingApi);
+        announce({ type: "connected", publicKey: access.address });
         return;
       }
 
@@ -213,10 +233,12 @@ export function StellarWalletProvider({ children }: { children: ReactNode }) {
         await refreshNetworkDetails(freighter, deadlineMs);
         setPublicKey(access.address);
         setWalletApi(signingApi);
+        announce({ type: "connected", publicKey: access.address });
       } else {
         await refreshNetworkDetails(freighter, deadlineMs);
         setPublicKey(addr.address);
         setWalletApi(signingApi);
+        announce({ type: "connected", publicKey: addr.address });
       }
     } catch (error) {
       // Re-throw FreighterErrors as-is
@@ -229,13 +251,57 @@ export function StellarWalletProvider({ children }: { children: ReactNode }) {
         error instanceof Error ? error.message : "Failed to connect wallet"
       );
     }
-  }, [refreshNetworkDetails]);
+  }, [refreshNetworkDetails, announce]);
 
-  const disconnect = useCallback(() => {
+  const clearWalletState = useCallback(() => {
     setPublicKey(null);
     setWalletApi(null);
     setNetworkName(null);
-  }, []);
+    announce({ type: "disconnected" });
+  }, [announce]);
+
+  // Follow connects/disconnects made in other tabs (#758). The address that
+  // arrives is re-checked against Freighter by the health check and watcher
+  // below, so a stale or wrong announcement is corrected within seconds.
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return undefined;
+
+    const channel = new BroadcastChannel(WALLET_SYNC_CHANNEL);
+    syncChannelRef.current = channel;
+    channel.onmessage = (event: MessageEvent<WalletSyncMessage>) => {
+      const message = event.data;
+      if (message?.type === "disconnected") {
+        setPublicKey(null);
+        setWalletApi(null);
+        setNetworkName(null);
+        return;
+      }
+      if (message?.type === "connected" && typeof message.publicKey === "string") {
+        void (async () => {
+          try {
+            const freighter = await import("@stellar/freighter-api");
+            setWalletApi(freighter as unknown as FreighterWalletApi);
+            setPublicKey(message.publicKey);
+            await refreshNetworkDetails(freighter);
+          } catch {
+            // Freighter unavailable in this tab — stay disconnected here.
+          }
+        })();
+      }
+    };
+
+    return () => {
+      channel.close();
+      syncChannelRef.current = null;
+    };
+  }, [refreshNetworkDetails]);
+
+  // An explicit disconnect also forgets the wallet, so the next visit does
+  // not silently reconnect an account the user chose to disconnect (#789).
+  const disconnect = useCallback(() => {
+    forgetWallet();
+    clearWalletState();
+  }, [clearWalletState]);
 
   // Issue #226: disconnect() itself stays silent — it's also called for an
   // explicit, user-initiated "Disconnect" click, which needs no toast. Use
@@ -244,13 +310,69 @@ export function StellarWalletProvider({ children }: { children: ReactNode }) {
   // access revoked, network unreachable), so they aren't left interacting
   // with a UI that silently stopped being connected.
   const { warning: toastWarning } = toast;
+  // Keeps the remembered flag: a locked extension or a dropped connection is
+  // not the user choosing to disconnect, so the next load may still restore
+  // the session if Freighter allows it.
   const disconnectUnexpectedly = useCallback(() => {
-    disconnect();
+    clearWalletState();
     toastWarning(
       "Wallet disconnected",
       "Freighter is no longer connected. Reconnect to continue.",
     );
-  }, [disconnect, toastWarning]);
+  }, [clearWalletState, toastWarning]);
+
+  // Auto-reconnect on page load (#789). Only for a browser that connected
+  // before, and only through Freighter's non-prompting calls (isConnected,
+  // isAllowed, getAddress) — this never opens a Freighter popup. If the site
+  // no longer has access, the remembered flag is dropped; any other failure
+  // is silent and the user can still connect manually.
+  useEffect(() => {
+    if (!isWalletRemembered()) return undefined;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const freighter = await import("@stellar/freighter-api");
+        const deadlineMs = Date.now() + FREIGHTER_CONNECT_TIMEOUT_MS;
+        const connected = await withFreighterConnectTimeout(
+          freighter.isConnected(),
+          deadlineMs,
+        );
+        if (cancelled || !connected.isConnected || connected.error) return;
+
+        const allowed = await withFreighterConnectTimeout(
+          freighter.isAllowed(),
+          deadlineMs,
+        );
+        if (cancelled) return;
+        if (!allowed.isAllowed || allowed.error) {
+          forgetWallet();
+          return;
+        }
+
+        const addr = await withFreighterConnectTimeout(
+          freighter.getAddress(),
+          deadlineMs,
+        );
+        if (cancelled || addr.error || !addr.address) return;
+
+        await refreshNetworkDetails(freighter, deadlineMs).catch(() => {});
+        if (cancelled) return;
+        const address = addr.address;
+        // A manual connect() that finished first wins.
+        setPublicKey((current) => current ?? address);
+        setWalletApi(
+          (current) => current ?? (freighter as unknown as FreighterWalletApi),
+        );
+      } catch {
+        // Silent: auto-reconnect is best-effort.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshNetworkDetails]);
 
   // Periodic health check for Freighter extension (#222)
   useEffect(() => {

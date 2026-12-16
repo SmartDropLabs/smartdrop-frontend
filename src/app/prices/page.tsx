@@ -7,15 +7,24 @@ import {
   Badge,
   Box,
   Button,
+  Divider,
   Flex,
   HStack,
   Input,
   Spinner,
+  Stat,
+  StatLabel,
+  StatNumber,
   Text,
+  Tooltip,
+  VStack,
 } from "@chakra-ui/react";
+import NextLink from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { getPrice, backendQueryRetry } from "@/lib/backend";
+import { getPrice, backendQueryRetry, type PriceResponse } from "@/lib/backend";
 import { QueryErrorAlert } from "@/components/QueryErrorAlert/QueryErrorAlert";
+import { useStellarWallet } from "@/context/StellarWalletContext";
+import { fetchAccountBalances } from "@/lib/stellar";
 
 function formatUsd(value: number | null) {
   if (value === null) return "—";
@@ -35,6 +44,53 @@ export default function PricesPage() {
   const [issuer, setIssuer] = useState("");
   const [submitted, setSubmitted] = useState({ assetCode: "XLM", issuer: "" });
   const [coolingDown, setCoolingDown] = useState(false);
+
+  const { publicKey } = useStellarWallet();
+
+  const { data: balances, isLoading: balancesLoading } = useQuery({
+    queryKey: ["accountBalances", publicKey],
+    queryFn: () => fetchAccountBalances(publicKey!),
+    enabled: !!publicKey,
+    staleTime: 30_000,
+    ...backendQueryRetry,
+  });
+
+  const assetCodes = balances
+    ? [...new Set(balances.map((b) => b.asset_code ?? (b.asset_type === "native" ? "XLM" : null)).filter(Boolean) as string[])]
+    : [];
+
+  const { data: portfolioPrices } = useQuery({
+    queryKey: ["portfolioPrices", assetCodes],
+    queryFn: async () => {
+      const results = await Promise.allSettled(
+        assetCodes.map((code) => {
+          const issuerAddr = balances?.find(
+            (b) => (b.asset_code ?? (b.asset_type === "native" ? "XLM" : null)) === code,
+          )?.asset_issuer;
+          return getPrice(code, issuerAddr);
+        }),
+      );
+      return Object.fromEntries(
+        assetCodes.map((code, i) => [
+          code,
+          results[i].status === "fulfilled" ? (results[i] as PromiseFulfilledResult<PriceResponse>).value.price_usd : null,
+        ]),
+      );
+    },
+    enabled: assetCodes.length > 0,
+    staleTime: 60_000,
+  });
+
+  const portfolioValue =
+    balances && portfolioPrices
+      ? balances.reduce((sum, b) => {
+          const code = b.asset_code ?? (b.asset_type === "native" ? "XLM" : null);
+          if (!code) return sum;
+          const price = portfolioPrices[code];
+          if (price === null || price === undefined) return sum;
+          return sum + parseFloat(b.balance) * price;
+        }, 0)
+      : null;
 
   useEffect(() => {
     if (!coolingDown) return;
@@ -82,6 +138,80 @@ export default function PricesPage() {
           Live USD prices for Stellar assets, aggregated from the DEX orderbook, CoinGecko, and CoinMarketCap.
         </Text>
       </Box>
+
+      {publicKey && (
+        <Box
+          w="100%"
+          maxW="800px"
+          border="1px solid"
+          borderColor="app.border"
+          borderRadius="card"
+          bg="app.surface"
+          boxShadow="card"
+          p={6}
+        >
+          <HStack spacing={2} mb={4}>
+            <Box w="6px" h="6px" borderRadius="full" bg="app.accent" boxShadow="0 0 8px var(--chakra-colors-app-accent)" />
+            <Text fontSize="xs" fontWeight="semibold" letterSpacing="wide" color="app.muted" textTransform="uppercase">
+              Portfolio value
+            </Text>
+          </HStack>
+
+          {balancesLoading ? (
+            <Flex align="center" gap={2}>
+              <Spinner size="sm" color="app.accent" />
+              <Text fontSize="sm" color="app.muted">Loading balances…</Text>
+            </Flex>
+          ) : balances && balances.length > 0 ? (
+            <VStack align="stretch" spacing={4}>
+              <Stat>
+                <StatLabel color="app.muted" fontSize="sm">Total estimated value</StatLabel>
+                <StatNumber
+                  fontSize="3xl"
+                  fontWeight="extrabold"
+                  color="app.accent"
+                  sx={{ fontVariantNumeric: "tabular-nums" }}
+                >
+                  {portfolioValue !== null ? formatUsd(portfolioValue) : "—"}
+                </StatNumber>
+              </Stat>
+
+              <Divider borderColor="app.border" />
+
+              <VStack align="stretch" spacing={2}>
+                {balances.map((b) => {
+                  const code = b.asset_code ?? (b.asset_type === "native" ? "XLM" : null);
+                  if (!code) return null;
+                  const price = portfolioPrices?.[code] ?? null;
+                  const amount = parseFloat(b.balance);
+                  const value = price !== null ? amount * price : null;
+                  return (
+                    <Flex key={`${code}-${b.asset_issuer ?? "native"}`} justify="space-between" align="center">
+                      <HStack spacing={2}>
+                        <Tooltip
+                          label={b.asset_issuer ?? "native"}
+                          isDisabled={!b.asset_issuer}
+                          placement="top"
+                        >
+                          <Text fontWeight="semibold" fontSize="sm">{code}</Text>
+                        </Tooltip>
+                        <Text fontSize="xs" color="app.muted">
+                          {amount.toLocaleString(undefined, { maximumFractionDigits: 7 })}
+                        </Text>
+                      </HStack>
+                      <Text fontSize="sm" color={value !== null ? "app.text" : "app.muted"} sx={{ fontVariantNumeric: "tabular-nums" }}>
+                        {value !== null ? formatUsd(value) : "—"}
+                      </Text>
+                    </Flex>
+                  );
+                })}
+              </VStack>
+            </VStack>
+          ) : (
+            <Text fontSize="sm" color="app.muted">No token balances found for this wallet.</Text>
+          )}
+        </Box>
+      )}
 
       <Box
         as="form"
@@ -205,6 +335,19 @@ export default function PricesPage() {
             <Text fontSize="xs" color="app.muted" mt={4}>
               Sources attempted: {data.sources_attempted.join(", ") || "none"}
             </Text>
+            {/* Price alerts live on /alerts; prefill it with this asset (#776). */}
+            <Button
+              as={NextLink}
+              href={`/alerts?asset=${encodeURIComponent(data.asset_code)}`}
+              size="sm"
+              mt={4}
+              variant="outline"
+              borderColor="app.border"
+              color="app.text"
+              _hover={{ borderColor: "app.accent", color: "app.accent" }}
+            >
+              Set price alert for {data.asset_code}
+            </Button>
           </Box>
         ) : (
           <Flex

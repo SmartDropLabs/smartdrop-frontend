@@ -1,3 +1,5 @@
+import { readFileSync } from "fs";
+import { resolve } from "path";
 import { ChakraProvider } from "@chakra-ui/react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -17,6 +19,22 @@ function renderWithMain() {
     </ChakraProvider>,
   );
 }
+
+describe("SkipLink module structure (#857)", () => {
+  const src = readFileSync(
+    resolve(__dirname, "SkipLink.tsx"),
+    "utf-8",
+  );
+
+  it('has "use client" as the first statement', () => {
+    expect(src.trimStart().startsWith('"use client"')).toBe(true);
+  });
+
+  it("has exactly one export default", () => {
+    const matches = src.match(/export\s+default/g) ?? [];
+    expect(matches.length).toBe(1);
+  });
+});
 
 describe("SkipLink (#575)", () => {
   it("is the first focusable element and points at the main landmark", () => {

@@ -1,6 +1,6 @@
-# Already fixed / covered
+# Already fixed on main
 
-- #899 RefetchIndicator aria-live
-- #898 QueryErrorAlert focus
-- #897 ErrorBoundary reload
-- #896 LiveRegion re-announce
+- #915 ErrorContext memoized
+- #902 RpcUnreachableBanner retry
+- #901 NetworkMismatchBanner both networks
+- #900 OfflineBanner online+offline

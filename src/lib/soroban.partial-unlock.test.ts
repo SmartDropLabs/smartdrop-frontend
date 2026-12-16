@@ -43,4 +43,16 @@ describe('computePartialUnlockPreview', () => {
     const { newDailyRate } = computePartialUnlockPreview(1000, 333, 1);
     expect(newDailyRate.toFixed(6)).toBe('0.667000');
   });
+
+  it('clamps unlock amount above the locked balance to the full stake', () => {
+    const { remainingStake, newDailyRate } = computePartialUnlockPreview(100, 150, 10);
+    expect(remainingStake).toBe(0);
+    expect(newDailyRate).toBe(0);
+  });
+
+  it('clamps negative unlock amount to zero', () => {
+    const { remainingStake, newDailyRate } = computePartialUnlockPreview(100, -5, 10);
+    expect(remainingStake).toBe(100);
+    expect(newDailyRate).toBe(10);
+  });
 });

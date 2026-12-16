@@ -58,6 +58,18 @@ export default function ShareButton({
     }
   };
 
+  const handleShare = async () => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({ text: shareText, url: networkUrl });
+        return;
+      }
+    } catch {
+      // Share rejected or unavailable — fall back to clipboard.
+    }
+    await handleCopy();
+  };
+
   const handleTweet = () => {
     window.open(twitterIntentUrl(networkUrl, buildShareText(shareText)), "_blank", "noopener,noreferrer");
   };
@@ -80,6 +92,14 @@ export default function ShareButton({
         />
       </Tooltip>
       <MenuList bg="app.surface" borderColor="app.border" fontSize="sm" minW="160px">
+        <MenuItem
+          bg="app.surface"
+          color="app.text"
+          _hover={{ bg: "app.surfaceHover" }}
+          onClick={() => void handleShare()}
+        >
+          Share
+        </MenuItem>
         <MenuItem
           bg="app.surface"
           color="app.text"

@@ -139,8 +139,9 @@ export default function ConnectWalletButton({
       _hover={{ opacity: 0.9, boxShadow: "glow" }}
       {...buttonProps}
       onClick={() => void handleConnect()}
+      aria-busy={isConnecting || Boolean(buttonProps.isLoading)}
       isLoading={isConnecting || Boolean(buttonProps.isLoading)}
-      loadingText={buttonProps.loadingText ?? "Connecting..."}
+      loadingText={label}
     >
       {label}
     </Button>

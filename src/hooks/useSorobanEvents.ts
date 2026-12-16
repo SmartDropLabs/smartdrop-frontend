@@ -6,6 +6,7 @@ import { rpc, xdr, scValToNative } from "@stellar/stellar-sdk";
 import { useStellarWallet } from "@/context/StellarWalletContext";
 import { QUERY_KEYS } from "@/hooks/useSorobanQuery";
 import { sorobanRpcUrl } from "@/config";
+import { getRpcServer } from "@/lib/rpc-pool";
 
 export interface SorobanEventsRpc {
   getLatestLedger(): Promise<{ sequence: number }>;
@@ -26,16 +27,11 @@ const POLL_INTERVAL_MS = 5_000;
 // Backoff thresholds for transient errors before pausing
 const PAUSE_AFTER_FAILURES = 3;
 
-// Hoist the server instance to avoid creating a new one on every effect run (#414)
-let cachedRpcUrl: string | null = null;
-let cachedServer: SorobanEventsRpc | null = null;
-
+// One shared client per RPC URL (#414, #754): the same instance soroban.ts
+// uses, instead of a second client for the same endpoint.
 function getOrCreateServer(rpcOverride?: SorobanEventsRpc): SorobanEventsRpc {
   if (rpcOverride) return rpcOverride;
-  if (cachedServer && cachedRpcUrl === sorobanRpcUrl) return cachedServer;
-  cachedRpcUrl = sorobanRpcUrl;
-  cachedServer = new rpc.Server(sorobanRpcUrl);
-  return cachedServer;
+  return getRpcServer(sorobanRpcUrl);
 }
 
 /**
@@ -94,6 +90,9 @@ export function useSorobanEvents(
   const startLedgerRef = useRef<number>(0);
   const consecutiveFailuresRef = useRef<number>(0);
   const skippedTicksRef = useRef<number>(0);
+  // Last ledger successfully polled before a disconnect; used to replay missed
+  // events when the connection is restored (#798).
+  const lastLedgerBeforeDisconnectRef = useRef<number>(0);
   const [isPaused, setIsPaused] = useState(false);
 
   // Stable string keys so array identity changes don't re-run the effect
@@ -101,7 +100,13 @@ export function useSorobanEvents(
   const topicsKey = topics.join(",");
 
   useEffect(() => {
-    if (!isConnected || !publicKey || contractIds.length === 0) return;
+    if (!isConnected || !publicKey || contractIds.length === 0) {
+      // Snapshot the current ledger so we can replay from here on reconnect.
+      if (startLedgerRef.current > 0) {
+        lastLedgerBeforeDisconnectRef.current = startLedgerRef.current;
+      }
+      return;
+    }
 
     const server: SorobanEventsRpc = getOrCreateServer(rpcOverride);
 
@@ -110,6 +115,10 @@ export function useSorobanEvents(
       xdr.ScVal.scvSymbol(t).toXDR("base64"),
       "*",
     ]);
+    // `topics` is the event-type filter (#767). It is applied by the RPC via
+    // `topicFilters` above and enforced again client-side below, so an event
+    // of a type the caller did not ask for can never trigger an invalidation.
+    const wantedTopics = new Set(topics);
 
     let cancelled = false;
     let intervalId: ReturnType<typeof setInterval> | undefined;
@@ -128,9 +137,45 @@ export function useSorobanEvents(
       }
     }
 
+    async function replayMissedEvents(fromLedger: number): Promise<void> {
+      if (fromLedger <= 0 || cancelled) return;
+      try {
+        const response = await server.getEvents({
+          startLedger: fromLedger,
+          filters: [{ type: "contract", contractIds, topics: topicFilters }],
+          limit: 100,
+        });
+        let hasPoolEvent = false;
+        let hasUserEvent = false;
+        let hasCreditEvent = false;
+        for (const evt of response.events) {
+          if (!evt.inSuccessfulContractCall) continue;
+          const topicNatives = (evt.topic as xdr.ScVal[]).map(scValToNative);
+          const action = topicNatives[0] as string;
+          const userAddr = topicNatives[1] as string;
+          if (!wantedTopics.has(action)) continue;
+          hasPoolEvent = true;
+          if (USER_EVENT_TOPICS.has(action) && userAddr === publicKey) hasUserEvent = true;
+          if (CREDIT_EVENT_TOPICS.has(action) && userAddr === publicKey) hasCreditEvent = true;
+        }
+        if (hasUserEvent) queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.USER_POSITION] });
+        if (hasCreditEvent) queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.USER_CREDITS] });
+        if (hasPoolEvent) queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.POOLS] });
+      } catch {
+        // Replay best-effort: if the ledger range is too old the gap is accepted,
+        // same as a retention re-anchor.
+      }
+    }
+
     async function init() {
       const anchored = await reAnchor();
       if (!anchored || cancelled) return;
+
+      // Replay any events missed while disconnected (#798).
+      if (lastLedgerBeforeDisconnectRef.current > 0) {
+        await replayMissedEvents(lastLedgerBeforeDisconnectRef.current);
+        lastLedgerBeforeDisconnectRef.current = 0;
+      }
 
       intervalId = setInterval(async () => {
         // Apply backoff: skip ticks after repeated failures
@@ -152,11 +197,12 @@ export function useSorobanEvents(
 
           for (const evt of response.events) {
             if (!evt.inSuccessfulContractCall) continue;
-            hasPoolEvent = true;
 
             const topicNatives = (evt.topic as xdr.ScVal[]).map(scValToNative);
             const action = topicNatives[0] as string;
             const userAddr = topicNatives[1] as string;
+            if (!wantedTopics.has(action)) continue;
+            hasPoolEvent = true;
 
             if (USER_EVENT_TOPICS.has(action) && userAddr === publicKey) {
               hasUserEvent = true;

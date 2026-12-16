@@ -16,10 +16,18 @@ import { useCallback, useMemo } from "react";
 
 export type NotificationType = "success" | "error" | "info" | "warning";
 
-interface ToastOptions {
+export type ToastPosition =
+  | "top"
+  | "top-right"
+  | "top-left"
+  | "bottom"
+  | "bottom-right"
+  | "bottom-left";
+
+export interface ToastOptions {
   duration?: number;
   isClosable?: boolean;
-  position?: "top" | "top-right" | "top-left" | "bottom" | "bottom-right" | "bottom-left";
+  position?: ToastPosition;
 }
 
 const DEFAULT_TOAST_OPTIONS: ToastOptions = {
@@ -40,8 +48,44 @@ const TOAST_CONTAINER_STYLE = {
   flexDirection: "column-reverse" as const,
 };
 
-export function useToast() {
+/**
+ * Framer Motion variants used by every toast (#821). Each toast slides in
+ * from slightly below, scales up, and fades in on enter; reverses on exit.
+ * Existing toasts shift smoothly via the container's CSS gap transition.
+ */
+const TOAST_MOTION_VARIANTS = {
+  initial: { opacity: 0, y: 20, scale: 0.95 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.2, ease: "easeOut" },
+  },
+  exit: {
+    opacity: 0,
+    y: 8,
+    scale: 0.95,
+    transition: { duration: 0.15, ease: "easeIn" },
+  },
+};
+
+/**
+ * `defaults` override the built-in options for every toast this hook shows
+ * (#759) — e.g. `useToast({ position: "top" })` on a page whose bottom-right
+ * corner holds primary actions. Per-call `options` still win over both.
+ */
+export function useToast(defaults: ToastOptions = {}) {
   const chakraToast = useChakraToast();
+  const { duration, isClosable, position } = defaults;
+  const base = useMemo<ToastOptions>(
+    () => ({
+      ...DEFAULT_TOAST_OPTIONS,
+      ...(duration !== undefined && { duration }),
+      ...(isClosable !== undefined && { isClosable }),
+      ...(position !== undefined && { position }),
+    }),
+    [duration, isClosable, position],
+  );
 
   // Retry button inside the error toast (issues #450 and #478). The toast is a
   // solid Alert: light mode paints red.600 with white text, dark mode paints
@@ -58,12 +102,13 @@ export function useToast() {
         title,
         description,
         status: "success",
-        ...DEFAULT_TOAST_OPTIONS,
+        ...base,
         ...options,
         containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
       });
     },
-    [chakraToast]
+    [chakraToast, base]
   );
 
   /**
@@ -75,12 +120,13 @@ export function useToast() {
         title,
         description,
         status: "error",
-        ...DEFAULT_TOAST_OPTIONS,
+        ...base,
         ...options,
         containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
       });
     },
-    [chakraToast]
+    [chakraToast, base]
   );
 
   /**
@@ -92,12 +138,13 @@ export function useToast() {
         title,
         description,
         status: "info",
-        ...DEFAULT_TOAST_OPTIONS,
+        ...base,
         ...options,
         containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
       });
     },
-    [chakraToast]
+    [chakraToast, base]
   );
 
   /**
@@ -109,12 +156,56 @@ export function useToast() {
         title,
         description,
         status: "warning",
-        ...DEFAULT_TOAST_OPTIONS,
+        ...base,
         ...options,
         containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
       });
     },
-    [chakraToast]
+    [chakraToast, base]
+  );
+
+  /**
+   * Show a toast for a destructive action with an Undo button (#790).
+   * Calls `onUndo` and closes the toast when the user clicks Undo.
+   */
+  const withUndo = useCallback(
+    (
+      title: string,
+      onUndo: () => void,
+      description?: string,
+      options: ToastOptions = {},
+    ) => {
+      const id = chakraToast({
+        title,
+        status: "info",
+        ...base,
+        duration: 6000,
+        ...options,
+        containerStyle: TOAST_CONTAINER_STYLE,
+        description: (
+          <Box>
+            {description && <Text>{description}</Text>}
+            <Button
+              size="sm"
+              mt={description ? 2 : 0}
+              variant="outline"
+              borderColor="app.toastRetryBorder"
+              color="inherit"
+              _hover={{ bg: "app.toastRetryHoverBg" }}
+              onClick={() => {
+                chakraToast.close(id);
+                onUndo();
+              }}
+            >
+              Undo
+            </Button>
+          </Box>
+        ),
+      });
+      return id;
+    },
+    [chakraToast, base],
   );
 
   /**
@@ -125,9 +216,15 @@ export function useToast() {
    * itself, so the user can re-attempt the same operation without manually
    * dismissing the toast and re-triggering the flow from scratch. Omit it
    * for errors that genuinely aren't retryable (e.g. validation failures).
+   * `options` (e.g. `position`) override the hook defaults for this toast (#759).
    */
   const handleError = useCallback(
-    (error: unknown, context?: string, onRetry?: () => void) => {
+    (
+      error: unknown,
+      context?: string,
+      onRetry?: () => void,
+      options: ToastOptions = {},
+    ) => {
       const normalized = normalizeError(error, context);
       errorLogger.log(normalized, context);
 
@@ -135,9 +232,11 @@ export function useToast() {
         chakraToast({
           title: "Error",
           status: "error",
-          ...DEFAULT_TOAST_OPTIONS,
+          ...base,
           duration: 8000,
+          ...options,
           containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
           description: (
             <Box>
               <Text>{normalized.userMessage}</Text>
@@ -163,15 +262,17 @@ export function useToast() {
           title: "Error",
           description: normalized.userMessage,
           status: "error",
-          ...DEFAULT_TOAST_OPTIONS,
+          ...base,
           duration: 6000, // Slightly longer for errors
+          ...options,
           containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
         });
       }
 
       return normalized;
     },
-    [chakraToast]
+    [chakraToast, base]
   );
 
   /**
@@ -203,9 +304,10 @@ export function useToast() {
             status: "info",
             duration: null, // Don't auto-close while loading
             isClosable: false,
-            ...DEFAULT_TOAST_OPTIONS,
+            ...base,
             ...toastOptions,
             containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
           })
         : null;
 
@@ -224,9 +326,10 @@ export function useToast() {
             title: "Success",
             description: successMessage,
             status: "success",
-            ...DEFAULT_TOAST_OPTIONS,
+            ...base,
             ...toastOptions,
             containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
           });
         }
 
@@ -240,7 +343,7 @@ export function useToast() {
         return null;
       }
     },
-    [chakraToast, handleError]
+    [chakraToast, base, handleError]
   );
 
   // Memoized so the returned object keeps its identity across renders —
@@ -252,10 +355,11 @@ export function useToast() {
       error,
       info,
       warning,
+      withUndo,
       handleError,
       withErrorHandling,
     }),
-    [success, error, info, warning, handleError, withErrorHandling],
+    [success, error, info, warning, withUndo, handleError, withErrorHandling],
   );
 }
 

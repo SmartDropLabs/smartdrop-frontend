@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 import { Keypair, TransactionBuilder, Transaction } from '@stellar/stellar-sdk';
 import { buildFeeBumpTransaction, sorobanService } from '@/lib/soroban';
 import { networkPassphrase } from '@/config';
-import { assertSponsorableInnerTransaction, feeBumpRateLimiter } from '@/lib/feeBumpGuard';
+import {
+  assertSponsorableInnerTransaction,
+  feeBumpRateLimiter,
+  highFeeBumpWarning,
+} from '@/lib/feeBumpGuard';
 
 async function handlePost(request: Request) {
   try {
@@ -91,12 +95,21 @@ async function handlePost(request: Request) {
       networkPassphrase,
     );
 
+    // Flag an unusually high bump fee (#753): it's derived from the
+    // caller-supplied inner fee, so log it for the operator and pass a
+    // warning back to the client.
+    const warning = highFeeBumpWarning(feeBumpTx.fee);
+    if (warning) {
+      console.warn('[SignFeeBump] Unusually high fee bump:', feeBumpTx.fee, 'stroops');
+    }
+
     // Sign the outer fee-bump envelope
     feeBumpTx.sign(sponsorKeypair);
 
     // Return the completed fee-bump transaction XDR
     return NextResponse.json({
       feeBumpTxXdr: feeBumpTx.toEnvelope().toXDR('base64'),
+      ...(warning ? { warning } : {}),
     });
   } catch (error: unknown) {
     // Never return this error's message to the client: an unanticipated
@@ -118,12 +131,41 @@ function withSecureCookies(response: NextResponse): NextResponse {
   if (cookies.length > 0) {
     response.headers.delete('Set-Cookie');
     for (const cookie of cookies) {
-      response.headers.append('Set-Cookie', `${cookie}; Secure`);
+      // Guard against a duplicate Secure attribute (#860): a cookie string
+      // that already contains ";Secure" (any casing, optional spaces) must
+      // not get a second one appended.
+      const hasSecure = /(^|;)\s*secure\b/i.test(cookie);
+      response.headers.append('Set-Cookie', hasSecure ? cookie : `${cookie}; Secure`);
     }
   }
   return response;
 }
 
+/**
+ * One structured line per request (#787): id, outcome status and latency.
+ * Deliberately omits the body, XDR, caller IP and anything derived from the
+ * sponsor secret — this route handles signing material, so the log must be
+ * safe to ship to any log sink. An inbound `x-request-id` is reused so the
+ * line can be matched to the client/proxy log for the same call.
+ */
+export function logFeeBumpRequest(entry: {
+  requestId: string;
+  status: number;
+  durationMs: number;
+}): void {
+  const line = JSON.stringify({ route: '/api/sign-fee-bump', ...entry });
+  if (entry.status >= 500) {
+    console.error('[SignFeeBump] request', line);
+  } else {
+    console.info('[SignFeeBump] request', line);
+  }
+}
+
 export async function POST(request: Request) {
-  return withSecureCookies(await handlePost(request));
+  const startedAt = Date.now();
+  const requestId = request.headers.get('x-request-id') || crypto.randomUUID();
+  const response = withSecureCookies(await handlePost(request));
+  response.headers.set('x-request-id', requestId);
+  logFeeBumpRequest({ requestId, status: response.status, durationMs: Date.now() - startedAt });
+  return response;
 }
