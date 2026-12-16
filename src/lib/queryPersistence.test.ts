@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  MAX_PERSISTED_QUERY_BYTES,
   PERSISTED_QUERY_MAX_AGE_MS,
   clearPersistedQuery,
   readPersistedQuery,
@@ -65,5 +66,18 @@ describe("queryPersistence (#788)", () => {
     clearPersistedQuery("pools");
 
     expect(readPersistedQuery("pools")).toBeUndefined();
+  });
+
+  it("skips persisting payloads larger than the size budget", () => {
+    const huge = { value: "x".repeat(MAX_PERSISTED_QUERY_BYTES) };
+    writePersistedQuery("huge", huge);
+
+    expect(readPersistedQuery("huge")).toBeUndefined();
+    expect(window.localStorage.getItem("smartdrop:query-cache:v1:huge")).toBeNull();
+  });
+
+  it("still persists payloads under the size budget", () => {
+    writePersistedQuery("small", { value: "x".repeat(64) });
+    expect(readPersistedQuery("small")).toMatchObject({ data: { value: "x".repeat(64) } });
   });
 });

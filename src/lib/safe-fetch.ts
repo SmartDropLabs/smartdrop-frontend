@@ -12,8 +12,24 @@
 export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
 /** Fetch wrapper with AbortController support for request cancellation (#748). */
-export async function safeFetch(url: string, options?: { signal?: AbortSignal }) {
-  return fetch(url, { signal: options?.signal });
+export async function safeFetch(
+  url: string,
+  options?: { signal?: AbortSignal; timeoutMs?: number },
+) {
+  const { signal, timeoutMs } = options ?? {};
+  if (timeoutMs === undefined) {
+    return fetch(url, { signal });
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onAbort = () => controller.abort();
+  signal?.addEventListener("abort", onAbort, { once: true });
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
+  }
 }
 
 export class ResponseTooLargeError extends Error {
