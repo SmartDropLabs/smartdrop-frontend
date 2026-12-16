@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BACKOFF_JITTER_RATIO, jitteredBackoff } from "./backoff";
+import { BACKOFF_JITTER_RATIO, DEFAULT_MAX_BACKOFF_MS, jitteredBackoff } from "./backoff";
 
 describe("jitteredBackoff (#756)", () => {
   it("doubles per attempt and caps at maxMs before jitter", () => {
