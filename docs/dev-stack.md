@@ -69,6 +69,20 @@ Everything the script creates lives under `~/.smartdrop-dev/`:
 | `logs/redis.log` | Redis output |
 | `logs/backend.log` | Backend output |
 
+## API origin allow-list (`src/lib/api-origin.ts`)
+
+Requests to `/api/*` are restricted to an origin allow-list. The list is built
+in this fallback order:
+
+1. The request's own origin (`request.nextUrl.origin`) — always allowed, so
+   the deployment can call its own API (including `http://localhost:3000` in dev).
+2. Each comma-separated entry in `API_ALLOWED_ORIGINS` (server-only), parsed as
+   URLs. Malformed entries are ignored rather than widening the list.
+
+Browser requests with a disallowed `Origin` receive `403`. State-changing
+methods must send `Content-Type: application/json` so cross-origin callers
+always preflight.
+
 ## Troubleshooting
 
 - **`couldn't find smartdrop-backend`**: clone it next to this repo or set

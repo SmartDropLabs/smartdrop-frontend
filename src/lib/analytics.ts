@@ -51,6 +51,17 @@ export const ANALYTICS_FLUSH_INTERVAL_MS = 5000;
 let eventQueue: QueuedEvent[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let unloadListenerAttached = false;
+let analyticsDisabled = false;
+
+/** When true, trackEvent/flushAnalytics are no-ops and never send beacons (#928). */
+export function setAnalyticsDisabled(disabled: boolean): void {
+  analyticsDisabled = disabled;
+  if (disabled) resetAnalyticsQueue();
+}
+
+export function isAnalyticsDisabled(): boolean {
+  return analyticsDisabled;
+}
 
 /**
  * Sends every queued event to the analytics provider in one pass and empties
@@ -63,7 +74,7 @@ export function flushAnalytics(): void {
     clearTimeout(flushTimer);
     flushTimer = null;
   }
-  if (typeof window === "undefined" || eventQueue.length === 0) return;
+  if (typeof window === "undefined" || analyticsDisabled || eventQueue.length === 0) return;
 
   const batch = eventQueue;
   eventQueue = [];
@@ -115,7 +126,7 @@ export function resetAnalyticsQueue(): void {
  * @param props - Event properties (publicKey will be auto-hashed if present)
  */
 export async function trackEvent(name: string, props: AnalyticsProps = {}): Promise<void> {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || analyticsDisabled) return;
 
   const sanitized = { ...props };
 
