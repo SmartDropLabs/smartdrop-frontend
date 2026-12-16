@@ -31,4 +31,12 @@ describe("formatCompactUsd (#770)", () => {
   ])("formatCompactUsd(%p) returns the em dash (numeric Infinity path)", (input, expected) => {
     expect(formatCompactUsd(input)).toBe(expected);
   });
+
+  // String inputs: Number("Infinity") === Infinity, so the same guard applies.
+  it.each<[string, string]>([
+    ["Infinity",  "—"],
+    ["-Infinity", "—"],
+  ])("formatCompactUsd(%p) returns the em dash (string Infinity path)", (input, expected) => {
+    expect(formatCompactUsd(input)).toBe(expected);
+  });
 });
