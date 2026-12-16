@@ -2268,7 +2268,9 @@ export function computePartialUnlockPreview(
   unlockAmount: number,
   dailyRate: number,
 ): { remainingStake: number; newDailyRate: number } {
-  const remainingStake = lockedAmount - unlockAmount;
+  const maxUnlock = lockedAmount > 0 ? lockedAmount : 0;
+  const clampedUnlock = Math.min(Math.max(unlockAmount, 0), maxUnlock);
+  const remainingStake = lockedAmount - clampedUnlock;
   const newDailyRate =
     lockedAmount > 0 ? (remainingStake / lockedAmount) * dailyRate : 0;
   return { remainingStake, newDailyRate };
