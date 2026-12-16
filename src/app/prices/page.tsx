@@ -21,7 +21,7 @@ import {
 } from "@chakra-ui/react";
 import NextLink from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { getPrice, backendQueryRetry } from "@/lib/backend";
+import { getPrice, backendQueryRetry, type PriceResponse } from "@/lib/backend";
 import { QueryErrorAlert } from "@/components/QueryErrorAlert/QueryErrorAlert";
 import { useStellarWallet } from "@/context/StellarWalletContext";
 import { fetchAccountBalances } from "@/lib/stellar";
@@ -73,7 +73,7 @@ export default function PricesPage() {
       return Object.fromEntries(
         assetCodes.map((code, i) => [
           code,
-          results[i].status === "fulfilled" ? (results[i] as PromiseFulfilledResult<{ price_usd: number | null }>).value.price_usd : null,
+          results[i].status === "fulfilled" ? (results[i] as PromiseFulfilledResult<PriceResponse>).value.price_usd : null,
         ]),
       );
     },
