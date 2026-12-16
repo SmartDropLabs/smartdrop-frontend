@@ -15,6 +15,20 @@ describe("dedupeQuery (#757)", () => {
     expect(queryFn).toHaveBeenCalledTimes(1);
   });
 
+  it("dedupes concurrent identical in-flight calls to a single fetch", async () => {
+    let resolve!: (value: string) => void;
+    const queryFn = vi.fn(() => new Promise<string>((r) => (resolve = r)));
+
+    const both = Promise.all([
+      dedupeQuery("concurrent", queryFn),
+      dedupeQuery("concurrent", queryFn),
+    ]);
+    resolve("shared");
+
+    await expect(both).resolves.toEqual(["shared", "shared"]);
+    expect(queryFn).toHaveBeenCalledTimes(1);
+  });
+
   it("runs separate calls for different keys", async () => {
     const queryFn = vi.fn(async () => "x");
     await Promise.all([dedupeQuery("a", queryFn), dedupeQuery("b", queryFn)]);
