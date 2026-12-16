@@ -220,6 +220,84 @@ export default function AnalyticsPage() {
         </CardBody>
       </Card>
 
+      <Card mb={8}>
+        <CardBody>
+          <Flex justify="space-between" align="center" mb={4} gap={3} wrap="wrap">
+            <Heading size="md">A/B Testing Experiments</Heading>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const rows: ExperimentRow[] = MOCK_EXPERIMENTS.flatMap((exp) =>
+                  exp.variants.map((v) => ({
+                    experiment: exp.name,
+                    variant: v.name,
+                    impressions: v.impressions,
+                    conversions: v.conversions,
+                    rate: `${((v.conversions / v.impressions) * 100).toFixed(1)}%`,
+                  }))
+                );
+                downloadCsv("smartdrop-ab-experiments.csv", toCsv(rows, EXPERIMENT_CSV_COLUMNS));
+              }}
+            >
+              Export CSV
+            </Button>
+          </Flex>
+
+          {MOCK_EXPERIMENTS.map((exp) => {
+            const control = exp.variants[0];
+            const controlRate = control.conversions / control.impressions;
+
+            return (
+              <Box key={exp.id} mb={6} p={4} borderWidth="1px" borderRadius="md" borderColor="gray.700">
+                <Flex align="center" gap={3} mb={3} wrap="wrap">
+                  <Text fontWeight="semibold">{exp.name}</Text>
+                  <Text fontSize="xs" color={STATUS_COLORS[exp.status]} textTransform="capitalize">
+                    ● {exp.status}
+                  </Text>
+                </Flex>
+
+                <Table variant="simple" size="sm">
+                  <Thead>
+                    <Tr>
+                      <Th>Variant</Th>
+                      <Th isNumeric>Impressions</Th>
+                      <Th isNumeric>Conversions</Th>
+                      <Th isNumeric>Conv. Rate</Th>
+                      <Th isNumeric>Lift vs Control</Th>
+                    </Tr>
+                  </Thead>
+                  <Tbody>
+                    {exp.variants.map((variant, idx) => {
+                      const rate = variant.conversions / variant.impressions;
+                      const lift = idx === 0 ? null : ((rate - controlRate) / controlRate) * 100;
+                      return (
+                        <Tr key={variant.name}>
+                          <Td>{variant.name}</Td>
+                          <Td isNumeric>{variant.impressions.toLocaleString()}</Td>
+                          <Td isNumeric>{variant.conversions.toLocaleString()}</Td>
+                          <Td isNumeric>{(rate * 100).toFixed(1)}%</Td>
+                          <Td isNumeric>
+                            {lift === null ? (
+                              <Text color="gray.500">—</Text>
+                            ) : (
+                              <Text color={lift >= 0 ? "green.400" : "red.400"}>
+                                {lift >= 0 ? "+" : ""}
+                                {lift.toFixed(1)}%
+                              </Text>
+                            )}
+                          </Td>
+                        </Tr>
+                      );
+                    })}
+                  </Tbody>
+                </Table>
+              </Box>
+            );
+          })}
+        </CardBody>
+      </Card>
+
       <Card>
         <CardBody>
           <Heading size="md" mb={2}>
