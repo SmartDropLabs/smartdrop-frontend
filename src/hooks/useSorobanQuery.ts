@@ -16,6 +16,13 @@ import { dedupeQuery } from '@/lib/dedupe-query';
 // query needs it.
 const loadSoroban = () => import('@/lib/soroban');
 
+/** Ignore stale query work after unmount/cancel (#925). */
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw new DOMException('Query cancelled', 'AbortError');
+  }
+}
+
 // Query Keys
 export const QUERY_KEYS = {
   POOLS: 'pools',
@@ -90,7 +97,11 @@ const POOLS_QUERY_KEY = [QUERY_KEYS.POOLS] as const;
 export const usePools = () => {
   const query = useQuery({
     queryKey: POOLS_QUERY_KEY,
-    queryFn: async () => (await loadSoroban()).sorobanService.getFactoryPools(),
+    queryFn: async ({ signal }) => {
+      const { sorobanService } = await loadSoroban();
+      throwIfAborted(signal);
+      return sorobanService.getFactoryPools();
+    },
     staleTime: STALE_TIME.POOLS,
     gcTime: 5 * 60 * 1000, // 5 minutes
     refetchInterval: 60000, // 1 minute
@@ -110,7 +121,11 @@ export const usePools = () => {
 export const usePoolDepositors = (poolId: string, limit: number = 20) => {
   return useQuery({
     queryKey: ['poolDepositors', poolId, limit],
-    queryFn: async () => (await loadSoroban()).sorobanService.getPoolDepositors(poolId, limit),
+    queryFn: async ({ signal }) => {
+      const { sorobanService } = await loadSoroban();
+      throwIfAborted(signal);
+      return sorobanService.getPoolDepositors(poolId, limit);
+    },
     enabled: !!poolId,
     staleTime: STALE_TIME.POOLS,
     gcTime: 5 * 60 * 1000,
@@ -127,8 +142,9 @@ export const useUserPosition = (poolId: string, enabled: boolean = true) => {
 
   return useQuery({
     queryKey: [QUERY_KEYS.USER_POSITION, poolId, publicKey],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { sorobanService } = await loadSoroban();
+      throwIfAborted(signal);
       return dedupeQuery(userPositionKey(poolId, publicKey!), () =>
         sorobanService.getUserPosition(poolId, publicKey!),
       );
@@ -149,8 +165,9 @@ export const useUserCredits = (poolId: string, enabled: boolean = true) => {
 
   return useQuery({
     queryKey: [QUERY_KEYS.USER_CREDITS, poolId, publicKey],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { sorobanService } = await loadSoroban();
+      throwIfAborted(signal);
       return dedupeQuery(userCreditsKey(poolId, publicKey!), () =>
         sorobanService.calculateUserCredits(poolId, publicKey!),
       );
@@ -222,12 +239,15 @@ export const useLockAssetsFeePreview = (args: {
       args.poolContractId,
       debouncedAmount,
     ],
-    queryFn: async () =>
-      (await loadSoroban()).simulateLockAssets({
+    queryFn: async ({ signal }) => {
+      const { simulateLockAssets } = await loadSoroban();
+      throwIfAborted(signal);
+      return simulateLockAssets({
         publicKey: args.publicKey!,
         poolContractId: args.poolContractId!,
         amount: debouncedAmount,
-      }),
+      });
+    },
     enabled:
       !!args.publicKey &&
       !!args.poolContractId &&
@@ -273,12 +293,15 @@ export const useUnlockAssetsFeePreview = (args: {
       args.poolContractId,
       debouncedAmount,
     ],
-    queryFn: async () =>
-      (await loadSoroban()).simulateUnlockAssets({
+    queryFn: async ({ signal }) => {
+      const { simulateUnlockAssets } = await loadSoroban();
+      throwIfAborted(signal);
+      return simulateUnlockAssets({
         publicKey: args.publicKey!,
         poolContractId: args.poolContractId!,
         amount: debouncedAmount,
-      }),
+      });
+    },
     enabled:
       !!args.publicKey &&
       !!args.poolContractId &&
@@ -324,12 +347,15 @@ export const useSetBoostFeePreview = (args: {
       args.poolContractId,
       debouncedAllocation,
     ],
-    queryFn: async () =>
-      (await loadSoroban()).simulateSetBoost({
+    queryFn: async ({ signal }) => {
+      const { simulateSetBoost } = await loadSoroban();
+      throwIfAborted(signal);
+      return simulateSetBoost({
         publicKey: args.publicKey!,
         poolContractId: args.poolContractId!,
         allocationPercentage: debouncedAllocation!,
-      }),
+      });
+    },
     enabled:
       (args.enabled ?? true) &&
       !!args.publicKey &&
@@ -583,10 +609,11 @@ export const useAllUserPositions = () => {
 
   return useQuery({
     queryKey: [QUERY_KEYS.USER_POSITION, 'all', publicKey],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!publicKey || !pools) return [];
 
       const { sorobanService } = await loadSoroban();
+      throwIfAborted(signal);
       const positions = await Promise.allSettled(
         pools.map(pool =>
           dedupeQuery(userPositionKey(pool.id, publicKey), () =>
@@ -594,6 +621,7 @@ export const useAllUserPositions = () => {
           ),
         )
       );
+      throwIfAborted(signal);
 
       return positions
         .map((result, index) => ({
@@ -618,10 +646,11 @@ export const useTotalUserCredits = () => {
 
   return useQuery({
     queryKey: [QUERY_KEYS.USER_CREDITS, 'total', publicKey],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!publicKey || !pools) return '0';
 
       const { sorobanService } = await loadSoroban();
+      throwIfAborted(signal);
       const credits = await Promise.allSettled(
         pools.map(pool =>
           dedupeQuery(userCreditsKey(pool.id, publicKey), () =>
@@ -629,6 +658,7 @@ export const useTotalUserCredits = () => {
           ),
         )
       );
+      throwIfAborted(signal);
 
       const totalCredits = credits.reduce((total, result) => {
         if (result.status === 'fulfilled') {
@@ -703,12 +733,14 @@ const PLATFORM_STATS_QUERY_KEY = [QUERY_KEYS.PLATFORM_STATS] as const;
 export function usePlatformStats(initialData?: UIPlatformStats) {
   const query = useQuery<UIPlatformStats>({
     queryKey: PLATFORM_STATS_QUERY_KEY,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { sorobanService } = await loadSoroban();
+      throwIfAborted(signal);
       const [stats, velocity] = await Promise.all([
         sorobanService.getPlatformStats(),
         sorobanService.getCreditVelocity(24)
       ]);
+      throwIfAborted(signal);
 
       return {
         tvl: stats.totalValueLocked || "0",
@@ -745,7 +777,11 @@ export function usePlatformStats(initialData?: UIPlatformStats) {
 export function useRpcHealth() {
   const query = useQuery({
     queryKey: ['rpcHealth'],
-    queryFn: async () => (await loadSoroban()).rpcServer.getHealth(),
+    queryFn: async ({ signal }) => {
+      const { rpcServer } = await loadSoroban();
+      throwIfAborted(signal);
+      return rpcServer.getHealth();
+    },
     staleTime: 15000,
     gcTime: 5 * 60 * 1000,
     refetchInterval: 30000,

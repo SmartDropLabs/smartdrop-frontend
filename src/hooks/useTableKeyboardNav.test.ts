@@ -65,4 +65,15 @@ describe("useTableKeyboardNav (#766)", () => {
     expect(home.preventDefault).toHaveBeenCalled();
     expect(end.preventDefault).toHaveBeenCalled();
   });
+
+  it("ArrowUp on the first row clamps to row 0 and does not throw", () => {
+    const { result, press } = setup();
+    expect(result.current.activeCell).toEqual({ row: 0, col: 0 });
+
+    expect(() => press(key("ArrowUp"))).not.toThrow();
+    expect(result.current.activeCell).toEqual({ row: 0, col: 0 });
+
+    expect(() => press(key("ArrowUp"))).not.toThrow();
+    expect(result.current.activeCell).toEqual({ row: 0, col: 0 });
+  });
 });
