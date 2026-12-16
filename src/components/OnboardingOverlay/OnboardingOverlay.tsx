@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -60,11 +60,14 @@ export default function OnboardingOverlay() {
   const [isOpen, setIsOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const { isConnected } = useStellarWallet();
+  const triggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     // Check if user has seen onboarding
     const hasSeenOnboarding = localStorage.getItem("smartdrop_onboarded");
     if (!hasSeenOnboarding) {
+      triggerRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setIsOpen(true);
     }
   }, []);
@@ -73,6 +76,7 @@ export default function OnboardingOverlay() {
     localStorage.setItem("smartdrop_onboarded", "true");
     setIsOpen(false);
     setCurrentStep(0);
+    triggerRef.current?.focus();
   };
 
   const nextStep = () => {
