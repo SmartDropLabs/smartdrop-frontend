@@ -70,7 +70,7 @@ export default function TvlChart({ poolId }: TvlChartProps) {
         borderColor="app.border"
       >
         <Text color="app.muted" fontSize="sm">
-          No TVL history available
+          No TVL data yet
         </Text>
       </Box>
     );
