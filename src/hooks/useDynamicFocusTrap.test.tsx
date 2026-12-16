@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { getFirstTabbable, useDynamicFocusTrap } from "./useDynamicFocusTrap";
@@ -58,6 +58,43 @@ describe("useDynamicFocusTrap", () => {
     expect(document.activeElement).toBe(outside);
   });
 
+  // #919 — Tab from the last focusable wraps to the first (and Shift+Tab from
+  // the first wraps to the last).
+  function WrapDialog() {
+    const [el, setEl] = useState<HTMLElement | null>(null);
+    useDynamicFocusTrap(el);
+    return (
+      <div ref={setEl} role="dialog" tabIndex={-1}>
+        <button type="button">First</button>
+        <button type="button">Middle</button>
+        <button type="button">Last</button>
+      </div>
+    );
+  }
+
+  it("wraps Tab from last focusable to first", () => {
+    render(<WrapDialog />);
+    const first = screen.getByText("First");
+    const last = screen.getByText("Last");
+
+    last.focus();
+    expect(document.activeElement).toBe(last);
+
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+  });
+
+  it("wraps Shift+Tab from first focusable to last", () => {
+    render(<WrapDialog />);
+    const first = screen.getByText("First");
+    const last = screen.getByText("Last");
+
+    first.focus();
+    expect(document.activeElement).toBe(first);
+
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
   it("getFirstTabbable skips disabled and hidden elements", () => {
     const container = document.createElement("div");
     container.innerHTML = `

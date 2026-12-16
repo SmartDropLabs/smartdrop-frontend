@@ -28,6 +28,15 @@ export function getFirstTabbable(container: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/** Last keyboard-reachable element inside container, in DOM order. */
+export function getLastTabbable(container: HTMLElement): HTMLElement | null {
+  const candidates = container.querySelectorAll(TABBABLE_SELECTOR);
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    if (isFocusable(candidates[i])) return candidates[i];
+  }
+  return null;
+}
+
 /**
  * Containers with an active trap, most recently enabled last (#764). With
  * nested modals only the topmost one owns focus: a lost focus is restored
@@ -90,6 +99,24 @@ export function useDynamicFocusTrap(container: HTMLElement | null, enabled = tru
       if (frame === null) frame = requestAnimationFrame(restoreFocus);
     });
 
+    // Tab wraparound: cycle within the trap when focus is on an edge (#919).
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || event.defaultPrevented) return;
+      const top = trapStack[trapStack.length - 1] ?? container;
+      const first = getFirstTabbable(top);
+      const last = getLastTabbable(top);
+      if (!first || !last) return;
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !top.contains(active))) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!event.shiftKey && (active === last || !top.contains(active))) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+
     observer.observe(container, {
       childList: true,
       subtree: true,
@@ -98,6 +125,7 @@ export function useDynamicFocusTrap(container: HTMLElement | null, enabled = tru
     });
 
     return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
       observer.disconnect();
       if (frame !== null) cancelAnimationFrame(frame);
 

@@ -31,13 +31,21 @@ import {
 // useOwnConnectButton) read the stable updater and so don't re-render each
 // time the count changes — only AppShell, which reads the count, does.
 
+function missingProvider(): never {
+  const error = new Error(
+    "OwnConnectButtonContext hooks must be used within OwnConnectButtonProvider",
+  );
+  error.name = "OwnConnectButtonContextError";
+  throw error;
+}
+
 /** Number of mounted subtrees that currently declare their own CTA. */
-const OwnConnectButtonCountContext = createContext(0);
+const OwnConnectButtonCountContext = createContext<number | undefined>(undefined);
 
 /** Register (+1) or deregister (-1) a declaration. */
-const OwnConnectButtonUpdateContext = createContext<(delta: 1 | -1) => void>(
-  () => undefined,
-);
+const OwnConnectButtonUpdateContext = createContext<
+  ((delta: 1 | -1) => void) | undefined
+>(undefined);
 
 /** Provider — place once near the root (inside AppShell). */
 export function OwnConnectButtonProvider({ children }: { children: ReactNode }) {
@@ -70,7 +78,9 @@ export function OwnConnectButtonProvider({ children }: { children: ReactNode }) 
  * button.
  */
 export function useHasOwnConnectButton(): boolean {
-  return useContext(OwnConnectButtonCountContext) > 0;
+  const count = useContext(OwnConnectButtonCountContext);
+  if (count === undefined) missingProvider();
+  return count > 0;
 }
 
 /**
@@ -93,6 +103,7 @@ export function useHasOwnConnectButton(): boolean {
  */
 export function useOwnConnectButton(): (active: boolean) => void {
   const update = useContext(OwnConnectButtonUpdateContext);
+  if (update === undefined) missingProvider();
   const activeRef = useRef(false);
 
   // Clean up on unmount no matter what
