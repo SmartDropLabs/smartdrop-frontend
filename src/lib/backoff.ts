@@ -5,6 +5,9 @@
  */
 export const BACKOFF_JITTER_RATIO = 0.1;
 
+/** Default upper bound for exponential backoff: 30 seconds (#888). */
+export const DEFAULT_MAX_BACKOFF_MS = 30_000;
+
 /**
  * Exponential backoff (`baseMs * 2^attemptIndex`, capped at `maxMs`) plus up
  * to `BACKOFF_JITTER_RATIO` of that delay in random jitter. `random` is
@@ -12,7 +15,7 @@ export const BACKOFF_JITTER_RATIO = 0.1;
  */
 export function jitteredBackoff(
   attemptIndex: number,
-  { baseMs = 1000, maxMs }: { baseMs?: number; maxMs: number },
+  { baseMs = 1000, maxMs = DEFAULT_MAX_BACKOFF_MS }: { baseMs?: number; maxMs?: number } = {},
   random: () => number = Math.random,
 ): number {
   const delay = Math.min(baseMs * 2 ** attemptIndex, maxMs);
