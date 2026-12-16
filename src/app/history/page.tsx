@@ -23,7 +23,9 @@ import {
   Tr,
   useBreakpointValue,
   VStack,
+  Icon,
 } from "@chakra-ui/react";
+import { ExternalLinkIcon } from "@chakra-ui/icons";
 import NextLink from "next/link";
 import { useStellarWallet } from "@/context/StellarWalletContext";
 import ConnectWalletButton from "@/components/ConnectWalletButton/ConnectWalletButton";
@@ -125,12 +127,14 @@ const HistoryCard = memo(function HistoryCard({ entry }: { entry: TxHistoryEntry
           <Link
             href={stellarExpertTxUrl(entry.txHash, stellarNetwork.toLowerCase())}
             isExternal
+            aria-label={`View transaction ${entry.txHash} on Stellar Expert (opens in new tab)`}
             color="app.accent"
             fontFamily="mono"
             fontSize="xs"
             _hover={{ textDecoration: "underline" }}
           >
             {truncateHash(entry.txHash)}
+            <Icon as={ExternalLinkIcon} ml={1} boxSize={3} verticalAlign="middle" />
           </Link>
         </Flex>
       </VStack>
@@ -415,12 +419,14 @@ export default function HistoryPage() {
                         <Link
                           href={stellarExpertTxUrl(entry.txHash, stellarNetwork.toLowerCase())}
                           isExternal
+                          aria-label={`View transaction ${entry.txHash} on Stellar Expert (opens in new tab)`}
                           color="app.accent"
                           fontFamily="mono"
                           fontSize="xs"
                           _hover={{ textDecoration: "underline" }}
                         >
                           {truncateHash(entry.txHash)}
+                          <Icon as={ExternalLinkIcon} ml={1} boxSize={3} verticalAlign="middle" />
                         </Link>
                       </Td>
                     </Tr>
