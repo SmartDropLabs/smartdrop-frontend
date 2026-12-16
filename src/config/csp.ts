@@ -53,17 +53,32 @@ export function buildScriptSrc({
 // (e.g. via @chakra-ui/next-js's CacheProvider), which isn't set up yet.
 export function buildCsp(options: CspOptions = {}): string {
   return [
+    // Fallback for any fetch directive not listed below; keeps unknown
+    // resource types same-origin by default.
     "default-src 'self'",
+    // App bundles + per-request nonce / static-export hashes for Next.js
+    // inline bootstrap scripts (hydration, build manifests).
     buildScriptSrc(options),
+    // Chakra UI/Emotion injects <style> tags at runtime (see note above).
     "style-src 'self' 'unsafe-inline'",
+    // Stellar Horizon / Soroban RPC, stellar.expert explorer, and the
+    // SmartDrop backend API used by every wallet and stats fetch.
     `connect-src 'self' https://horizon.stellar.org https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://soroban.stellar.org https://stellar.expert ${getBackendApiOrigin()}`,
+    // App images, inline data: URIs, and https: remote artwork for pools.
     "img-src 'self' data: https:",
+    // Self-hosted font files bundled by Next.js.
     "font-src 'self'",
+    // No third-party iframes (wallet kit is modal, not framed).
     "frame-src 'none'",
+    // Clickjacking protection for the response-header policy (#508).
     ...(options.frameAncestors ? ["frame-ancestors 'none'"] : []),
+    // No plugins / embeds (Flash, PDF viewers, etc.).
     "object-src 'none'",
+    // Prevent <base> injection from rewriting relative URL resolution.
     "base-uri 'self'",
+    // Forms may only submit back to this origin (no exfiltration posts).
     "form-action 'self'",
+    // CSP violation reports for the header-based policy (#589).
     ...(options.reportUri ? [`report-uri ${options.reportUri}`] : []),
   ].join("; ");
 }

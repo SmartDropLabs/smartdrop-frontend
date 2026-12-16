@@ -73,6 +73,12 @@ export function collectEnvWarnings(env: NodeJS.ProcessEnv = process.env): string
     );
   }
 
+  if (!env.NEXT_PUBLIC_SITE_URL?.trim()) {
+    warnings.push(
+      "NEXT_PUBLIC_SITE_URL is not set — absolute links (emails, share URLs) will fall back to relative paths.",
+    );
+  }
+
   return warnings;
 }
 

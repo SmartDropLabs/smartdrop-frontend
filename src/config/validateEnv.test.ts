@@ -10,6 +10,7 @@ const BASE_ENV = {
   NEXT_PUBLIC_SOROBAN_RPC_URL: 'https://soroban-testnet.stellar.org',
   NEXT_PUBLIC_HORIZON_URL: 'https://horizon-testnet.stellar.org',
   NEXT_PUBLIC_BACKEND_API_URL: 'http://localhost:4000/api/v1',
+  NEXT_PUBLIC_SITE_URL: 'https://smartdrop.example',
   STELLAR_FEE_SPONSOR_SECRET: 'SABC123',
 } as unknown as NodeJS.ProcessEnv;
 
@@ -53,5 +54,25 @@ describe('collectEnvWarnings', () => {
   it('does not warn about optional NEXT_PUBLIC_POOL_CONTRACT_ID when unset', () => {
     const warnings = collectEnvWarnings({ ...BASE_ENV, NEXT_PUBLIC_POOL_CONTRACT_ID: undefined });
     expect(warnings.some((w) => w.includes('NEXT_PUBLIC_POOL_CONTRACT_ID'))).toBe(false);
+  });
+
+  it('warns when NEXT_PUBLIC_SITE_URL is missing', () => {
+    const warnings = collectEnvWarnings({ ...BASE_ENV, NEXT_PUBLIC_SITE_URL: undefined });
+    expect(warnings.some((w) => w.includes('NEXT_PUBLIC_SITE_URL is not set'))).toBe(true);
+  });
+
+  it('does not warn about optional URL vars when unset', () => {
+    const warnings = collectEnvWarnings({
+      ...BASE_ENV,
+      NEXT_PUBLIC_SOROBAN_RPC_URL: undefined,
+      NEXT_PUBLIC_HORIZON_URL: undefined,
+      NEXT_PUBLIC_BACKEND_API_URL: undefined,
+    });
+    expect(warnings.some((w) => w.includes('not a valid URL'))).toBe(false);
+  });
+
+  it('warns when NEXT_PUBLIC_POOL_CONTRACT_ID is malformed', () => {
+    const warnings = collectEnvWarnings({ ...BASE_ENV, NEXT_PUBLIC_POOL_CONTRACT_ID: 'not-a-contract-id' });
+    expect(warnings.some((w) => w.includes('NEXT_PUBLIC_POOL_CONTRACT_ID') && w.includes('does not look like'))).toBe(true);
   });
 });

@@ -22,6 +22,11 @@ describe("buildRouteBreadcrumbs (#786)", () => {
     expect(buildRouteBreadcrumbs("/farm/CPOOLID123")).toBeNull();
   });
 
+  it("leaves nested /farm/[poolId] paths alone", () => {
+    expect(buildRouteBreadcrumbs("/farm/pool-1")).toBeNull();
+    expect(buildRouteBreadcrumbs("/farm/pool-1/details")).toBeNull();
+  });
+
   it("does not treat a route that merely starts with 'farm' as a /farm route", () => {
     expect(buildRouteBreadcrumbs("/farmers/top")).toEqual([
       { label: "Farmers", href: "/farmers" },

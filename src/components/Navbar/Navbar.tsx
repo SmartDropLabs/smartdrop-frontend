@@ -229,7 +229,7 @@ function MobileNavDrawer({
   return (
     <Drawer isOpen={isOpen} placement="right" onClose={onClose}>
       <DrawerOverlay />
-      <DrawerContent bg="app.surface">
+      <DrawerContent id="mobile-nav-drawer" bg="app.surface">
         <DrawerCloseButton color="app.text" />
         <DrawerHeader borderBottom="1px solid" borderColor="app.border">
           <Logo />
@@ -278,6 +278,8 @@ export default function Navbar() {
             <ThemeToggle />
             <IconButton
               aria-label="Open menu"
+              aria-expanded={isOpen}
+              aria-controls="mobile-nav-drawer"
               icon={<HamburgerIcon />}
               variant="ghost"
               color="app.text"
