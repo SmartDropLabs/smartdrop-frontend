@@ -181,3 +181,18 @@ export function useLockFlow({
     reset,
   };
 }
+
+/** Common lock duration choices in days (#923). */
+export const LOCK_DURATION_PRESETS_DAYS = [7, 14, 30, 90] as const;
+
+/**
+ * Drop any duration preset shorter than the pool's minimum lock period (#923).
+ * `minLockSeconds` is the pool's `minLockPeriod` (or config fallback).
+ */
+export function validatedLockDurationPresets(
+  minLockSeconds: number,
+  presets: readonly number[] = LOCK_DURATION_PRESETS_DAYS,
+): number[] {
+  const minDays = minLockSeconds / 86400;
+  return presets.filter((days) => days >= minDays);
+}

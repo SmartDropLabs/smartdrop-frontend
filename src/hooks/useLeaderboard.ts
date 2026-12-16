@@ -61,7 +61,7 @@ export function useLeaderboard(publicKey: string | null) {
         setTotal(0);
       })
       .finally(() => setIsLoading(false));
-  }, [offset, sortKey, searchQuery]);
+  }, [offset, sortKey, searchQuery, publicKey]);
 
   useEffect(() => {
     refresh();
