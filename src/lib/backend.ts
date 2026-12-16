@@ -64,6 +64,15 @@ async function request<T>(
     headers,
     signal: rest.signal ?? AbortSignal.timeout(timeout),
   });
+  // Proxy/CDN error pages are often HTML; never call .json() on them (#931).
+  const contentType = (res.headers.get("content-type") ?? "").toLowerCase();
+  if (contentType.includes("text/html")) {
+    throw new BackendApiError(
+      `Request failed with status ${res.status}`,
+      res.status,
+    );
+  }
+
   // An oversized response is an error, not an empty body (#488).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const body = await readJsonWithLimit<any>(res).catch((err) => {

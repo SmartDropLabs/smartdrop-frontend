@@ -5,6 +5,7 @@ import {
   ANALYTICS_FLUSH_INTERVAL_MS,
   flushAnalytics,
   resetAnalyticsQueue,
+  setAnalyticsDisabled,
   trackEvent,
 } from "./analytics";
 
@@ -22,6 +23,7 @@ describe("analytics event batching (#750)", () => {
   });
 
   afterEach(() => {
+    setAnalyticsDisabled(false);
     resetAnalyticsQueue();
     delete (window as TestWindow).gtag;
     delete (window as TestWindow).dataLayer;
@@ -83,5 +85,15 @@ describe("analytics event batching (#750)", () => {
 
     const payload = gtag.mock.calls[0][2] as Record<string, unknown>;
     expect(payload.publicKey).not.toBe("GABC");
+  });
+
+  it("no-ops and never sends beacons when analytics is disabled", async () => {
+    setAnalyticsDisabled(true);
+
+    await trackEvent("should-not-send");
+    flushAnalytics();
+    vi.advanceTimersByTime(ANALYTICS_FLUSH_INTERVAL_MS);
+
+    expect(gtag).not.toHaveBeenCalled();
   });
 });
