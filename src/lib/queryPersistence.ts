@@ -14,6 +14,9 @@ const STORAGE_PREFIX = "smartdrop:query-cache:v1:";
 /** Entries older than this are ignored and removed rather than shown. */
 export const PERSISTED_QUERY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
+/** Skip persisting payloads larger than this so we never hit the localStorage quota. */
+export const MAX_PERSISTED_QUERY_BYTES = 256 * 1024;
+
 export interface PersistedQueryEntry<T> {
   savedAt: number;
   data: T;
@@ -56,7 +59,9 @@ export function writePersistedQuery<T>(key: string, data: T, savedAt: number = D
   const store = storage();
   if (!store) return;
   try {
-    store.setItem(STORAGE_PREFIX + key, JSON.stringify({ savedAt, data }));
+    const serialized = JSON.stringify({ savedAt, data });
+    if (serialized.length > MAX_PERSISTED_QUERY_BYTES) return;
+    store.setItem(STORAGE_PREFIX + key, serialized);
   } catch {
     // Quota exceeded, storage blocked, or unserialisable data: skip caching.
   }
