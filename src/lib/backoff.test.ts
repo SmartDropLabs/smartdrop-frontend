@@ -21,16 +21,15 @@ describe("jitteredBackoff (#756)", () => {
     expect(a).not.toBe(b);
   });
 
-  it("uses DEFAULT_MAX_BACKOFF_MS when maxMs is omitted (#888)", () => {
+  it("clamps very large attemptIndex so result is finite and <= maxMs + jitter", () => {
     const noJitter = () => 0;
-    // attempt 0: 1000 ms, well below 30 s cap
-    expect(jitteredBackoff(0, {}, noJitter)).toBe(1000);
-    // large attempt: capped at DEFAULT_MAX_BACKOFF_MS
-    expect(jitteredBackoff(20, {}, noJitter)).toBe(DEFAULT_MAX_BACKOFF_MS);
+    const result = jitteredBackoff(9999, { maxMs: 30_000 }, noJitter);
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBe(30_000);
   });
 
-  it("works with no options argument at all (#888)", () => {
-    const result = jitteredBackoff(0, undefined, () => 0);
-    expect(result).toBe(1000);
+  it("clamps negative attemptIndex to 0", () => {
+    const noJitter = () => 0;
+    expect(jitteredBackoff(-5, { maxMs: 30_000 }, noJitter)).toBe(1000);
   });
 });

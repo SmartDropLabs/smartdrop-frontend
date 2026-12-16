@@ -29,9 +29,13 @@ export function toCsv<T>(rows: T[], columns: CsvColumn<T>[]): string {
   return `${lines.join("\r\n")}\r\n`;
 }
 
-/** Triggers a browser download of `csv` as `filename`. */
+/** Triggers a browser download of `csv` as `filename`.
+ *
+ * The UTF-8 BOM (U+FEFF) is prepended so Excel auto-detects UTF-8 encoding
+ * and renders accented or non-ASCII header names correctly (#866).
+ */
 export function downloadCsv(filename: string, csv: string): void {
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
