@@ -141,6 +141,49 @@ export function useToast(defaults: ToastOptions = {}) {
   );
 
   /**
+   * Show a toast for a destructive action with an Undo button (#790).
+   * Calls `onUndo` and closes the toast when the user clicks Undo.
+   */
+  const withUndo = useCallback(
+    (
+      title: string,
+      onUndo: () => void,
+      description?: string,
+      options: ToastOptions = {},
+    ) => {
+      const id = chakraToast({
+        title,
+        status: "info",
+        ...base,
+        duration: 6000,
+        ...options,
+        containerStyle: TOAST_CONTAINER_STYLE,
+        description: (
+          <Box>
+            {description && <Text>{description}</Text>}
+            <Button
+              size="sm"
+              mt={description ? 2 : 0}
+              variant="outline"
+              borderColor="app.toastRetryBorder"
+              color="inherit"
+              _hover={{ bg: "app.toastRetryHoverBg" }}
+              onClick={() => {
+                chakraToast.close(id);
+                onUndo();
+              }}
+            >
+              Undo
+            </Button>
+          </Box>
+        ),
+      });
+      return id;
+    },
+    [chakraToast, base],
+  );
+
+  /**
    * Handle and display an error to the user.
    * Automatically logs the error and shows a user-friendly message.
    *
@@ -283,10 +326,11 @@ export function useToast(defaults: ToastOptions = {}) {
       error,
       info,
       warning,
+      withUndo,
       handleError,
       withErrorHandling,
     }),
-    [success, error, info, warning, handleError, withErrorHandling],
+    [success, error, info, warning, withUndo, handleError, withErrorHandling],
   );
 }
 
