@@ -94,7 +94,7 @@ export function useTableKeyboardNav(rowCount: number, colCount: number) {
             extendSelection(newRow, col);
             focusCell(newRow, col);
           } else {
-            focusCell(row - 1, col);
+            focusCell(Math.max(0, row - 1), col);
           }
           break;
         case "ArrowDown":

@@ -49,5 +49,9 @@ export function useUrlPagination(defaultPage = 1) {
     [page, pathname, router, searchParams],
   );
 
-  return { page, setPage };
+  const resetPage = useCallback(() => {
+    setPage(defaultPage, { replace: true });
+  }, [setPage, defaultPage]);
+
+  return { page, setPage, resetPage };
 }

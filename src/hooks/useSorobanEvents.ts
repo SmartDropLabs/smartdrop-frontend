@@ -145,6 +145,7 @@ export function useSorobanEvents(
           filters: [{ type: "contract", contractIds, topics: topicFilters }],
           limit: 100,
         });
+        if (cancelled) return;
         let hasPoolEvent = false;
         let hasUserEvent = false;
         let hasCreditEvent = false;
@@ -177,7 +178,11 @@ export function useSorobanEvents(
         lastLedgerBeforeDisconnectRef.current = 0;
       }
 
+      // The awaits above can outlive this effect run; don't install the
+      // poller after cleanup already ran (would leak an interval per re-run).
+      if (cancelled) return;
       intervalId = setInterval(async () => {
+        if (cancelled) return;
         // Apply backoff: skip ticks after repeated failures
         if (skippedTicksRef.current > 0) {
           skippedTicksRef.current--;
@@ -190,6 +195,7 @@ export function useSorobanEvents(
             filters: [{ type: "contract", contractIds, topics: topicFilters }],
             limit: 100,
           });
+          if (cancelled) return;
 
           let hasPoolEvent = false;
           let hasUserEvent = false;
@@ -255,7 +261,10 @@ export function useSorobanEvents(
 
     return () => {
       cancelled = true;
-      if (intervalId !== undefined) clearInterval(intervalId);
+      if (intervalId !== undefined) {
+        clearInterval(intervalId);
+        intervalId = undefined;
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isConnected, publicKey, contractKey, topicsKey, rpcOverride]);
