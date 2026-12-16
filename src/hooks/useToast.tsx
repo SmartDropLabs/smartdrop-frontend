@@ -49,6 +49,27 @@ const TOAST_CONTAINER_STYLE = {
 };
 
 /**
+ * Framer Motion variants used by every toast (#821). Each toast slides in
+ * from slightly below, scales up, and fades in on enter; reverses on exit.
+ * Existing toasts shift smoothly via the container's CSS gap transition.
+ */
+const TOAST_MOTION_VARIANTS = {
+  initial: { opacity: 0, y: 20, scale: 0.95 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.2, ease: "easeOut" },
+  },
+  exit: {
+    opacity: 0,
+    y: 8,
+    scale: 0.95,
+    transition: { duration: 0.15, ease: "easeIn" },
+  },
+};
+
+/**
  * `defaults` override the built-in options for every toast this hook shows
  * (#759) — e.g. `useToast({ position: "top" })` on a page whose bottom-right
  * corner holds primary actions. Per-call `options` still win over both.
@@ -84,6 +105,7 @@ export function useToast(defaults: ToastOptions = {}) {
         ...base,
         ...options,
         containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
       });
     },
     [chakraToast, base]
@@ -101,6 +123,7 @@ export function useToast(defaults: ToastOptions = {}) {
         ...base,
         ...options,
         containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
       });
     },
     [chakraToast, base]
@@ -118,6 +141,7 @@ export function useToast(defaults: ToastOptions = {}) {
         ...base,
         ...options,
         containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
       });
     },
     [chakraToast, base]
@@ -135,6 +159,7 @@ export function useToast(defaults: ToastOptions = {}) {
         ...base,
         ...options,
         containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
       });
     },
     [chakraToast, base]
@@ -211,6 +236,7 @@ export function useToast(defaults: ToastOptions = {}) {
           duration: 8000,
           ...options,
           containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
           description: (
             <Box>
               <Text>{normalized.userMessage}</Text>
@@ -240,6 +266,7 @@ export function useToast(defaults: ToastOptions = {}) {
           duration: 6000, // Slightly longer for errors
           ...options,
           containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
         });
       }
 
@@ -280,6 +307,7 @@ export function useToast(defaults: ToastOptions = {}) {
             ...base,
             ...toastOptions,
             containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
           })
         : null;
 
@@ -301,6 +329,7 @@ export function useToast(defaults: ToastOptions = {}) {
             ...base,
             ...toastOptions,
             containerStyle: TOAST_CONTAINER_STYLE,
+        motionVariants: TOAST_MOTION_VARIANTS,
           });
         }
 
