@@ -1,6 +1,10 @@
-/** Local-midnight Date for a `YYYY-MM-DD` value from `<input type="date">`. */
+/**
+ * Local-midnight Date for a date-only or ISO datetime string.
+ * Accepts `YYYY-MM-DD` (from `<input type="date">`) and ISO datetimes like
+ * `2026-11-05T10:00:00Z` by extracting the leading date portion (#886).
+ */
 function parseDateInput(value: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
   if (!match) return null;
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
