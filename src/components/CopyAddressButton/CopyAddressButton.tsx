@@ -20,11 +20,23 @@ export default function CopyAddressButton({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(address);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(address);
+      } else {
+        // Fallback for hardened contexts where the async Clipboard API is absent (#876).
+        const ta = document.createElement("textarea");
+        ta.value = address;
+        ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard may be unavailable in hardened browser contexts.
+      // Both paths failed — silently ignore so the button never crashes.
     }
   };
 
