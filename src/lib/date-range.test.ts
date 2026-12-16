@@ -41,4 +41,18 @@ describe("filterByDateRange (#774)", () => {
       "d",
     ]);
   });
+
+  // Regression for #886: bounds passed as ISO datetimes were rejected by the
+  // YYYY-MM-DD-only regex, turning them into open-ended bounds.
+  it("accepts ISO datetime strings as bounds (#886)", () => {
+    expect(
+      ids(filterByDateRange(entries, "2026-11-05T00:00:00.000Z", "2026-11-05T23:59:59.999Z")),
+    ).toEqual(["b", "c"]);
+  });
+
+  it("accepts datetime-local strings as bounds (#886)", () => {
+    expect(
+      ids(filterByDateRange(entries, "2026-11-05T00:00", "2026-11-05T23:59")),
+    ).toEqual(["b", "c"]);
+  });
 });

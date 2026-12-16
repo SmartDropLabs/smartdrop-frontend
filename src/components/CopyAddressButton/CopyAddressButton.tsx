@@ -17,6 +17,7 @@ export default function CopyAddressButton({
   size?: "2xs" | "xs" | "sm";
 }) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const handleCopy = async () => {
     try {
@@ -36,12 +37,16 @@ export default function CopyAddressButton({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Both paths failed — silently ignore so the button never crashes.
+      // Clipboard may be unavailable in hardened browser contexts (#875).
+      setFailed(true);
+      setTimeout(() => setFailed(false), 2000);
     }
   };
 
+  const tooltipLabel = copied ? "Copied!" : failed ? "Copy failed" : "Copy address";
+
   return (
-    <Tooltip label={copied ? "Copied!" : "Copy address"} hasArrow fontSize="xs">
+    <Tooltip label={tooltipLabel} hasArrow fontSize="xs">
       <IconButton
         aria-label="Copy address"
         icon={copied ? <CheckIcon /> : <CopyIcon />}
@@ -52,7 +57,7 @@ export default function CopyAddressButton({
         }}
         size={size}
         variant="ghost"
-        color={copied ? "app.accent" : "app.muted"}
+        color={copied ? "app.accent" : failed ? "red.400" : "app.muted"}
         _hover={{ color: "app.accent", bg: "app.surfaceHover" }}
         minW="auto"
         h="auto"

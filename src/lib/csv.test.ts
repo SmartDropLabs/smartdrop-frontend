@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { toCsv, type CsvColumn } from "./csv";
+import { describe, expect, it, vi } from "vitest";
+import { toCsv, downloadCsv, type CsvColumn } from "./csv";
 
 type Row = { name: string; staked: string; apr: number };
 
@@ -32,5 +32,32 @@ describe("toCsv (#777)", () => {
 
   it("writes only the header for no rows", () => {
     expect(toCsv([], columns)).toBe("Pool,Staked,APR\r\n");
+  });
+});
+
+describe("downloadCsv (#866)", () => {
+  it("creates a Blob whose first bytes are the UTF-8 BOM", async () => {
+    const blobs: Blob[] = [];
+    const originalBlob = globalThis.Blob;
+    vi.stubGlobal("Blob", class extends originalBlob {
+      constructor(parts: BlobPart[], options?: BlobPropertyBag) {
+        super(parts, options);
+        blobs.push(this);
+      }
+    });
+    vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:fake"), revokeObjectURL: vi.fn() });
+    const link = { href: "", download: "", click: vi.fn(), remove: vi.fn() };
+    vi.spyOn(document, "createElement").mockReturnValue(link as unknown as HTMLElement);
+    vi.spyOn(document.body, "appendChild").mockImplementation(() => link as unknown as Node);
+
+    downloadCsv("export.csv", "Header\r\nvalue\r\n");
+
+    const created = blobs[0];
+    const text = await created.text();
+    expect(text.charCodeAt(0)).toBe(0xfeff);
+    expect(text.slice(1)).toBe("Header\r\nvalue\r\n");
+
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 });

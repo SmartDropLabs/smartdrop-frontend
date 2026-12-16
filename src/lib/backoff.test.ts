@@ -20,4 +20,16 @@ describe("jitteredBackoff (#756)", () => {
     const b = jitteredBackoff(2, { maxMs: 30_000 }, () => 0.9);
     expect(a).not.toBe(b);
   });
+
+  it("clamps very large attemptIndex so result is finite and <= maxMs + jitter", () => {
+    const noJitter = () => 0;
+    const result = jitteredBackoff(9999, { maxMs: 30_000 }, noJitter);
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBe(30_000);
+  });
+
+  it("clamps negative attemptIndex to 0", () => {
+    const noJitter = () => 0;
+    expect(jitteredBackoff(-5, { maxMs: 30_000 }, noJitter)).toBe(1000);
+  });
 });

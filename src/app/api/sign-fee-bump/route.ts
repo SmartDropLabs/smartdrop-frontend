@@ -131,7 +131,11 @@ function withSecureCookies(response: NextResponse): NextResponse {
   if (cookies.length > 0) {
     response.headers.delete('Set-Cookie');
     for (const cookie of cookies) {
-      response.headers.append('Set-Cookie', `${cookie}; Secure`);
+      // Guard against a duplicate Secure attribute (#860): a cookie string
+      // that already contains ";Secure" (any casing, optional spaces) must
+      // not get a second one appended.
+      const hasSecure = /(^|;)\s*secure\b/i.test(cookie);
+      response.headers.append('Set-Cookie', hasSecure ? cookie : `${cookie}; Secure`);
     }
   }
   return response;
