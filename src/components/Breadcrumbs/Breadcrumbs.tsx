@@ -49,7 +49,7 @@ export default function Breadcrumbs({ items }: { items: BreadcrumbSegment[] }) {
         return (
           <BreadcrumbItem key={item.label + idx} isCurrentPage={isLast}>
             {isLast || !item.href ? (
-              <BreadcrumbLink color={ACCENT} cursor="default">
+              <BreadcrumbLink aria-current={isLast ? "page" : undefined} color={ACCENT} cursor="default">
                 {item.label}
               </BreadcrumbLink>
             ) : (

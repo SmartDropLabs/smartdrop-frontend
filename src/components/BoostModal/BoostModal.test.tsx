@@ -142,4 +142,63 @@ describe("boostConfirmWarning (#768)", () => {
   it("does not flag lowering an already-large allocation", () => {
     expect(boostConfirmWarning(80, 100)).not.toMatch(/Large boost/);
   });
+
+  it("keeps the standard warning at 0% allocation (#908)", () => {
+    expect(boostConfirmWarning(0, 0)).toBe(
+      "This allocation applies to all future credit emissions until you change it.",
+    );
+  });
+
+  it("flags 100% allocation as a large boost (#908)", () => {
+    const warning = boostConfirmWarning(100, 0);
+    expect(warning).toMatch(/^Large boost: you are allocating 100% of your credits\./);
+  });
+});
+
+describe("allocation boundaries (#908)", () => {
+  it("shows 0% in the allocation display", () => {
+    useFarmStore.setState({
+      selectedPosition: {
+        id: "pool-1",
+        name: "XLM",
+        img: "",
+        earned: "10",
+        stake: "50",
+        dailyRate: "0.5",
+        totalStakedLiquidity: "$1,000",
+        symbol: "XLM",
+        lockedAmount: 50,
+        lockedAt: Date.now() - 86400000,
+        lockPeriodSeconds: 86400,
+        boostAllocation: 0,
+      },
+      activeModal: "boost",
+    });
+    renderModal();
+    expect(screen.getByText("Current boost")).toBeTruthy();
+    expect(screen.getAllByText("0%").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows 100% in the allocation display", () => {
+    useFarmStore.setState({
+      selectedPosition: {
+        id: "pool-1",
+        name: "XLM",
+        img: "",
+        earned: "10",
+        stake: "50",
+        dailyRate: "0.5",
+        totalStakedLiquidity: "$1,000",
+        symbol: "XLM",
+        lockedAmount: 50,
+        lockedAt: Date.now() - 86400000,
+        lockPeriodSeconds: 86400,
+        boostAllocation: 100,
+      },
+      activeModal: "boost",
+    });
+    renderModal();
+    expect(screen.getByText("Current boost")).toBeTruthy();
+    expect(screen.getAllByText("100%").length).toBeGreaterThanOrEqual(1);
+  });
 });

@@ -177,6 +177,24 @@ describe('UnlockModal', () => {
     expect(button).toHaveProperty('disabled', true);
   });
 
+  it('disables confirm when amount is 0 (#907)', () => {
+    renderWithProviders(createElement(UnlockModal));
+    const input = screen.getByPlaceholderText('Amount');
+
+    fireEvent.change(input, { target: { value: '0' } });
+
+    const button = screen.getByRole('button', { name: /Unlock with Freighter/i });
+    expect(button).toHaveProperty('disabled', true);
+  });
+
+  it('enables confirm when amount equals maxUnlockable (#907)', () => {
+    renderWithProviders(createElement(UnlockModal));
+    fireEvent.click(screen.getByText('Max'));
+
+    const button = screen.getByRole('button', { name: /Unlock with Freighter/i });
+    expect(button).toHaveProperty('disabled', false);
+  });
+
   it('validates amount: exceeds balance', () => {
     renderWithProviders(createElement(UnlockModal));
     const input = screen.getByPlaceholderText('Amount');
